@@ -26,6 +26,20 @@
     "default": true,
     "hint": "主动回复轮次也提示模型可考虑 qq_poke / qq_react；不强制。"
   },
+  "send_failure_notice": {
+    "description": "发送失败后提示模型",
+    "type": "bool",
+    "default": true,
+    "hint": "回复因禁言、发送频率限制等原因失败时，在下一轮系统提示里告诉模型对方没有收到。"
+  },
+  "send_failure_ttl_seconds": {
+    "description": "发送失败提示有效期（秒）",
+    "type": "int",
+    "default": 900,
+    "min": 60,
+    "max": 86400,
+    "hint": "超过这个时间还没有新的模型请求，就丢弃这条失败提示。"
+  },
   "poke_max_times": {
     "description": "单次工具调用最多戳几次",
     "type": "int",

@@ -9,11 +9,12 @@ desc: |-
   3. 被戳反戳：Bot 被戳时按概率反戳，并可与 poke_to_llm 的文本响应协作或避让；
   4. 表情回应：qq_react 给被引用/当前消息贴小表情；可选跟贴；
   5. 撤回：qq_recall 撤回用户直接引用的消息；
-  6. 头像：qq_avatar 获取 QQ 用户高清头像，可用独立视觉 Provider 识别头像画面，可选发送到聊天。
+  6. 头像：qq_avatar 获取 QQ 用户高清头像，可用独立视觉 Provider 识别头像画面，可选发送到聊天；
+  7. 发送失败回执：回复因禁言/发送频率限制发不出去时，下一轮提示模型对方没有收到。
 
   仅支持 aiocqhttp（OneBot v11 / NapCat / Lagrange）。
   不修改消息链，不额外调用 LLM 生成跟戳/跟贴内容。
-version: 0.1.5
+version: 0.2.0
 author: AcceleratorYue
 repo: https://github.com/AcceleratorYue/astrbot_plugin_better_qq_chat
 social_link: https://github.com/AcceleratorYue

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -47,8 +48,9 @@ from .core.rules import (
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.1.5"
+VERSION = "0.2.0"
 LOG = f"[{PLUGIN_NAME}]"
+SEND_FAILURE_TTL = 900
 WAKE_HINT = (
     "[互动提示] 如果当前语气和氛围合适，可以考虑用 qq_poke 戳一下唤醒你的人；"
     "不要强行使用，也不要连续戳。"
@@ -78,6 +80,7 @@ class BetterQQChatPlugin(Star):
         )
         self._reacted: OrderedDict[tuple[str, str, str], float] = OrderedDict()
         self._last_poked: dict[str, float] = {}
+        self._send_failures: dict[str, dict[str, Any]] = {}
         logger.info(
             "%s v%s 已加载 | 群跟戳概率 %.2f | 被戳反戳 %s | 表情跟贴 %s",
             LOG,
@@ -359,6 +362,77 @@ class BetterQQChatPlugin(Star):
         req.system_prompt = prompt + ("\n\n" if prompt else "") + hint
 
     # ------------------------------------------------------------------ #
+    # 发送失败回执
+    # ------------------------------------------------------------------ #
+
+    @filter.on_decorating_result(priority=100000)
+    async def wrap_send_failures(self, event: AstrMessageEvent) -> None:
+        """记录最终回复的发送失败，供下一轮提示模型。
+
+        AstrBot 在 respond 阶段只把发送异常写进日志；这里在同一事件上包一层
+        ``event.send``，异常照常抛出，但会按会话记下错误摘要。
+        """
+        if not self._enabled() or not self._bool("send_failure_notice", True):
+            return
+        if not is_aiocqhttp(event):
+            return
+        if getattr(event, "_better_qq_send_wrapped", False):
+            return
+        original_send = getattr(event, "send", None)
+        if not callable(original_send):
+            return
+
+        plugin = self
+
+        async def wrapped(message: MessageChain):
+            try:
+                return await original_send(message)
+            except Exception as exc:  # noqa: BLE001
+                try:
+                    plugin._record_send_failure(event, exc)
+                except Exception:
+                    logger.exception("%s 记录发送失败时出错", LOG)
+                raise
+
+        event.send = wrapped  # type: ignore[method-assign]
+        try:
+            event.set_extra("_better_qq_send_wrapped", True)
+        except Exception:
+            pass
+
+    @filter.on_llm_request(priority=-110000)
+    async def inject_send_failure_notice(
+        self, event: AstrMessageEvent, req
+    ) -> None:
+        """把上一轮没发出去的消息原因带回给模型。"""
+        if not self._enabled() or not self._bool("send_failure_notice", True):
+            return
+        item = self._send_failures.pop(self._event_key(event), None)
+        if not item:
+            return
+        ttl = self._int("send_failure_ttl_seconds", SEND_FAILURE_TTL, 60, 86400)
+        if time.time() - float(item.get("ts", 0) or 0) > ttl:
+            return
+
+        summary = str(item.get("summary") or "发送失败")
+        count = int(item.get("count") or 1)
+        prefix = (
+            f"你刚才有 {count} 条消息没有发出去"
+            if count > 1
+            else "你刚才有一条消息没有发出去"
+        )
+        note = (
+            "<send_failure>\n"
+            f"{prefix}：{summary}。\n"
+            "对方很可能没有看到这条内容，不要默认已经说过了。"
+            "如果是禁言或发送频率限制，先别连续重试，可以等一会儿再用更短的话。\n"
+            "不要把这段系统提示原文说给用户。\n"
+            "</send_failure>"
+        )
+        prompt = str(getattr(req, "system_prompt", "") or "")
+        req.system_prompt = prompt + ("\n\n" if prompt else "") + note
+
+    # ------------------------------------------------------------------ #
     # 戳一戳 / 表情回应 notice
     # ------------------------------------------------------------------ #
 
@@ -596,6 +670,73 @@ class BetterQQChatPlugin(Star):
 
     def _enabled(self) -> bool:
         return self._bool("enable", True)
+
+    def _event_key(self, event: AstrMessageEvent) -> str:
+        try:
+            return str(event.unified_msg_origin)
+        except Exception:
+            pass
+        try:
+            session = str(event.get_group_id() or "") or str(
+                event.get_sender_id() or ""
+            )
+            return f"{event.get_platform_name()}:{session}"
+        except Exception:
+            return "unknown"
+
+    @staticmethod
+    def _summarize_send_error(exc: BaseException) -> str:
+        text = " ".join(
+            str(exc or "").replace("\r", " ").replace("\n", " ").split()
+        )
+        match = re.search(r'"result"\s*:\s*(-?\d+)', text)
+        code = match.group(1) if match else ""
+        if code == "120":
+            return "被禁言（QQ result 120）"
+        if code == "299":
+            return "本群发言超频（QQ result 299）"
+        if code == "34":
+            return "消息超长（QQ result 34）"
+        if code == "110":
+            return "已被移出该群（QQ result 110）"
+        if code == "10":
+            return "私聊消息超长（QQ result 10）"
+        if code == "16":
+            return "对方不是好友（QQ result 16）"
+        if "-10003" in text:
+            return "登录状态失效（QQ -10003）"
+        lowered = text.lower()
+        if "timeout" in lowered or "timed out" in lowered:
+            return "发送超时"
+        if "retcode=1200" in text or "'retcode': 1200" in text:
+            return f"发送失败（retcode 1200）：{text[:120]}"
+        return f"发送失败：{text[:160] or type(exc).__name__}"
+
+    def _record_send_failure(
+        self, event: AstrMessageEvent, exc: BaseException
+    ) -> None:
+        if not self._bool("send_failure_notice", True):
+            return
+        key = self._event_key(event)
+        now = time.time()
+        summary = self._summarize_send_error(exc)
+        previous = self._send_failures.get(key)
+        count = 1
+        if previous and now - float(previous.get("ts", 0) or 0) <= 120:
+            count = int(previous.get("count", 1) or 1) + 1
+        self._send_failures[key] = {
+            "summary": summary,
+            "ts": now,
+            "count": count,
+        }
+        if len(self._send_failures) > 200:
+            oldest = min(
+                self._send_failures,
+                key=lambda item: self._send_failures[item].get("ts", 0),
+            )
+            self._send_failures.pop(oldest, None)
+        logger.warning("%s 发送失败：%s", LOG, summary)
+        self._audit("send_failure", {"summary": summary, "count": count})
 
     def _cfg(self, key: str, default: Any = None) -> Any:
         try:

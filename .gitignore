@@ -7,4 +7,3 @@ audit.log
 .pytest_cache/
 .idea/
 .vscode/
-data/

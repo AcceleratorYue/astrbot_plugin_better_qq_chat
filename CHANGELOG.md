@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- 新增发送失败回执：在 `on_decorating_result` 包装 `event.send`，捕获最终回复的发送异常，并在下一轮 `on_llm_request` 告诉模型“对方没有收到”，避免模型把没发出去的话当成已经说过；
+- 异常摘要识别 `result 120`（被禁言）、`result 299`（本群发言超频，QQ 限制常见为每分钟 5 或 10 条）、`result 34`（消息超长）、`result 110`（已被移出群）、`-10003`（登录状态失效）、超时与 `retcode 1200`；
+- 新增 `send_failure_notice`、`send_failure_ttl_seconds` 配置；
+- 不改变原发送流程，发送异常仍按 AstrBot 原流程抛出并记录日志。
+
 ## 0.1.5
 
 - 合并表情回应与戳一戳 notice 入口，统一使用 `ALL` 监听，避免 AstrBot 升级或重启后 notice 被归类为 `OTHER_MESSAGE` 时 `GROUP_MESSAGE` 监听静默失效；
