@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 (2026-12-17)
+
+- 适配 AstrBot 4.30.5 官方插件间服务（`context.service`）：发布 `qq-chat` 服务（`is_poke_back_enabled` / `last_poked_at`）并附带类型存根；
+- 挂载 `@requires_services` 组件消费 `木有知/astrbot_plugin_poke_to_llm:poke-responder`，在 `only_if_no_llm_poke` 模式下优先走官方服务检测（旧环境兜底 `get_registered_star`）；
+- `_conf_schema.json` 为 `avatar_vision_provider_id` 增加 `select_provider` 模型选择器。
+
 ## 0.2.0
 
 - 新增发送失败回执：在 `on_decorating_result` 包装 `event.send`，捕获最终回复的发送异常，并在下一轮 `on_llm_request` 告诉模型“对方没有收到”，避免模型把没发出去的话当成已经说过；

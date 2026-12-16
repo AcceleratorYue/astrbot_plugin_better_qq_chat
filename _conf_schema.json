@@ -181,7 +181,8 @@
     "description": "头像识图使用的 Provider",
     "type": "string",
     "default": "gemini_relay_source/cc-gemini-3.7-flash",
-    "hint": "qq_avatar 会调用该 Provider 描述头像画面；留空则只返回 URL，不识别。"
+    "hint": "qq_avatar 会调用该 Provider 描述头像画面；留空则只返回 URL，不识别。",
+    "_special": "select_provider"
   },
   "avatar_vision_timeout": {
     "description": "头像识图超时（秒）",

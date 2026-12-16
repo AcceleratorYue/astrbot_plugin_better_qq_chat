@@ -19,6 +19,55 @@ from astrbot.api.event import AstrMessageEvent, MessageChain, filter
 from astrbot.api.message_components import At, Image
 from astrbot.api.star import Context, Star, StarTools
 
+try:
+    from .service_compat import (
+        ServiceRequirement,
+        attach_component,
+        probe_service,
+        provide_services,
+        require_service,
+        requires_services,
+    )
+    from .service_protocol import QQChatService
+except ImportError:  # pragma: no cover
+    from service_compat import (  # type: ignore[no-redef]
+        ServiceRequirement,
+        attach_component,
+        probe_service,
+        provide_services,
+        require_service,
+        requires_services,
+    )
+    from service_protocol import QQChatService  # type: ignore[no-redef]
+
+POKE_LLM_PLUGIN_ID = "木有知/astrbot_plugin_poke_to_llm"
+POKE_LLM_SERVICE_ID = "poke-responder"
+
+
+class _QQChatServiceImpl:
+    def __init__(self, plugin: "BetterQQChatPlugin") -> None:
+        self._plugin = plugin
+
+    async def is_poke_back_enabled(self) -> bool:
+        return self._plugin._bool("poke_back_enabled", True)
+
+    async def last_poked_at(self, group_id: str = "") -> float:
+        key = str(group_id or "").strip() or "_private"
+        return float(self._plugin._last_poked.get(key, 0.0) or 0.0)
+
+
+@requires_services([ServiceRequirement("poke", POKE_LLM_PLUGIN_ID, POKE_LLM_SERVICE_ID)])
+class _PokeResponderBridge:
+    def __init__(self) -> None:
+        self.poke: Any = None
+        self.ready = False
+
+    async def on_services_ready(self) -> None:
+        self.ready = True
+
+    async def on_services_lost(self) -> None:
+        self.ready = False
+
 from .core.avatar import avatar_url
 from .core.events import (
     PokeNotice,
@@ -48,7 +97,7 @@ from .core.rules import (
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 WAKE_HINT = (
@@ -81,6 +130,7 @@ class BetterQQChatPlugin(Star):
         self._reacted: OrderedDict[tuple[str, str, str], float] = OrderedDict()
         self._last_poked: dict[str, float] = {}
         self._send_failures: dict[str, dict[str, Any]] = {}
+        self._poke_bridge = _PokeResponderBridge()
         logger.info(
             "%s v%s 已加载 | 群跟戳概率 %.2f | 被戳反戳 %s | 表情跟贴 %s",
             LOG,
@@ -89,6 +139,11 @@ class BetterQQChatPlugin(Star):
             "开" if self._bool("poke_back_enabled", True) else "关",
             "开" if self._bool("reaction_follow_enabled", False) else "关",
         )
+
+    async def initialize(self) -> None:
+        """发布 qq-chat 官方服务并挂载 poke-responder 协作组件。"""
+        provide_services(self.context, (QQChatService, _QQChatServiceImpl(self)))
+        attach_component(self.context, self._poke_bridge)
 
     # ------------------------------------------------------------------ #
     # LLM 工具
@@ -554,7 +609,7 @@ class BetterQQChatPlugin(Star):
             scope = f"private:{user_id}"
 
         mode = self._str("poke_back_mode", "coexist").lower()
-        if mode == "only_if_no_llm_poke" and self._other_poke_responder_active():
+        if mode == "only_if_no_llm_poke" and await self._other_poke_responder_active_async():
             self._audit(
                 "poke_back_skipped",
                 {"user": user_id, "group": poke.group_id, "reason": "other_poke_responder"},
@@ -595,6 +650,20 @@ class BetterQQChatPlugin(Star):
             {"user": user_id, "group": poke.group_id, "mode": mode},
         )
         logger.debug("%s 被戳反戳 | user=%s | group=%s", LOG, user_id, poke.group_id or "私聊")
+
+    async def _other_poke_responder_active_async(self) -> bool:
+        """优先经官方 poke-responder 服务检查 poke_to_llm 是否启用；旧宿主兜底查注册表。"""
+        ctx = getattr(self, "context", None)
+        bridge = getattr(self, "_poke_bridge", None)
+        handle = getattr(bridge, "poke", None) if (bridge is not None and bridge.ready) else None
+        if handle is None and probe_service(ctx, POKE_LLM_PLUGIN_ID, POKE_LLM_SERVICE_ID):
+            handle = await require_service(ctx, POKE_LLM_PLUGIN_ID, POKE_LLM_SERVICE_ID, timeout=0)
+        if handle is not None:
+            try:
+                return bool(await handle.is_active())
+            except Exception:
+                pass
+        return self._other_poke_responder_active()
 
     def _other_poke_responder_active(self) -> bool:
         """检测 poke_to_llm 是否已启用，用于避免双重响应。"""

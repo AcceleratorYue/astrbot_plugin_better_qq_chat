@@ -138,6 +138,7 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(event.bot.calls[0][1]["user_id"], 20002)
 
     def test_bot_poked_only_records(self):
+        self.plugin.config["poke_back_enabled"] = False
         event = FakeEvent()
         notice = PokeNotice(
             user_id="20001", target_id="999", group_id="30001", self_id="999"
