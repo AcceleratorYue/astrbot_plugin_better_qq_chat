@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .venv/
 dist/
+/data/
 *.db
 audit.log
 .pytest_cache/

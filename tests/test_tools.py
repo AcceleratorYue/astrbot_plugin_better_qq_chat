@@ -83,6 +83,7 @@ class ToolTests(unittest.TestCase):
             "recall_tool_enabled": True,
             "recall_allow_others": True,
             "avatar_tool_enabled": True,
+            "recall_own_max_age_seconds": 0,
             "audit_enabled": False,
         }
         self.plugin.data_dir = Path(self.tmp.name)
@@ -91,6 +92,7 @@ class ToolTests(unittest.TestCase):
         self.plugin.react_cd = Cooldown(0)
         self.plugin._reacted = {}
         self.plugin._last_poked = {}
+        self.plugin._ensure_runtime_state()
 
     def tearDown(self):
         self.tmp.cleanup()

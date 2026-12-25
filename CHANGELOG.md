@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.3.0 (2026-12-25)
+
+大版本升级：重做发送状态感知、修复冷却与配置作用域旧 bug、新增名片点赞/查赞、表情明细查询、Bot 被贴表情感知与 QQ 原生转发四个能力，并逐一完善所有 LLM 工具契约。
+
+### 新增（4 项互动能力）
+- **`qq_like` / `qq_like_info`**：给 QQ 用户名片点赞（`send_like`，支持 `times` 与防刷冷却）与只读查询名片总赞数/今日新增赞（`get_profile_like`，支持 `user="self"` 查自己）；不能给自己点赞，配置 `like_tool_enabled`、`like_max_times`、`like_cooldown_seconds`；
+- **`qq_emoji_likes`**：只读查询一条消息的表情回应。`emoji` 留空时返回全量表情汇总数量（`get_msg`），填表情名/ID 时返回贴该表情的昵称名单（`get_emoji_likes`）；配置 `emoji_likes_tool_enabled`；
+- **Bot 被贴表情感知**：在 `on_notice` 中独立记录别人给 Bot 自己消息贴的表情（不受自动跟贴开关影响；带 `get_msg` 结果缓存与群级最小查询间隔，忽略取消表情并去重），在下一次模型请求时通过 `mark_as_temp()` 一次性附带昵称、表情名与原话片段，不要求专门回复；配置 `reaction_received_notice_enabled` 等；
+- **`qq_forward`**：调用 QQ 原生转发（`forward_group_single_msg` / `forward_friend_single_msg`）原样转发单条消息，保留原图、动图与表情。转发到当前群不限用户；跨群或私聊仅限 AstrBot 管理员；对消息不在本地缓存导致失败有专门说明；配置 `forward_tool_enabled`。
+
+### 发送感知重做（超频/禁言/超时/断线）
+- **299 超频精确识别**：直接解析报错 `errMsg` 中的“每分钟只能发 5/10 条消息”，把真实上限告诉模型；
+- **截断撞墙分段**：主回复某段遇到 `299` 或 `120` 时清空 `result.chain` 剩余未发分段，阻止 AstrBot 每 5 秒继续撞墙延长超频窗口（`send_failure_stop_remaining` 可关）；
+- **只统计本轮回复**：按本轮回复纯文本匹配段落，忽略其他插件发送的合并转发（`Node`/`Nodes`）、文件、音视频或独立附加文案失败，修复旧版失败计数滚雪球到几十次的问题；
+- **区分部分已发/全未发**：分别告知“前 N 段已送达 + 最后发出的片段 + 未发出的片段原文”或“全部未发 + 原文片段”；
+- **多轮淡出不丢失**：用 `TextPart(...).mark_as_temp()` 附加到本轮 `extra_user_content_parts`（不写长期历史、不污染后续轮次），默认在 TTL 内最多注入 3 轮，并明确说明“对话历史里有文本不代表对方收到”（`send_failure_max_turns`）；
+- **120 回执误报核验**：默认在 `after_message_sent` 轻量查询最近群历史（3 秒超时），若内容实际已出现在群里则判定回执误报并提示模型“不要重复发送”（`send_failure_verify_mute` 可关）；
+- **区分超时与断线**：`timeout` 提示可能已收到不要盲目重发；`ApiNotAvailable` / `-10003` 明确是机器人连接/登录状态问题，不是对方无视；
+- **限流冷却联动**：299 后暂停本群自动跟戳、自动反戳与 `qq_poke`（`send_rate_limit_cooldown_seconds` 默认 60 秒）；120 后暂停自动互动（`send_mute_cooldown_seconds` 默认 600 秒）；
+- **禁言/解禁 notice**：`on_notice` 新增 `group_ban` 处理，记录冷却并下次告诉模型“刚被禁言/已解禁”（`ban_status_notice_enabled`）。
+
+### 修复与旧能力优化
+- **修复冷却秒数被钳成 1 秒的隐藏 bug**：旧版用概率函数 `as_float`（上限钳制为 1）读取 `follow_poke_cooldown` / `poke_back_cooldown` / `reaction_follow_cooldown`，导致 30 秒冷却实际只有 1 秒；已改为独立秒数解析且每次处理事件实时读取（改配置立即生效）；
+- **配置范围解耦**：`follow_poke_groups` 白名单不再误伤被戳反戳与自动跟贴，仅作用于自动跟戳；
+- **`qq_react` 大幅增强**：表情表补充经 QQNT `QSid` 核对的常用表情（`doge` 狗头 179、斜眼笑 178、吃瓜 271、比心 319、贴贴 350 等共 36 个规范英文名），支持中文名与别名；`message` 默认改为 `auto`（有引用贴引用、无引用贴当前）；`WAKE_HINT` 改为文字/`qq_react`/`qq_poke` 任选，不再只推戳一戳；
+- **`qq_recall` 支持 `last` 与 `current`**：支持撤回 Bot 最近发出的一条消息（解决“撤回你刚才那句”总因无引用被拒的问题），并对非管理员撤回 Bot 消息增加时间窗保护（`recall_own_max_age_seconds` 默认 300 秒）；新增工具契约明确的 `current`；
+- **`qq_poke` 细节**：回退 `send_poke` 只在非超频/禁言/超时/断线时发生；同目标防连戳间隔 `poke_tool_target_cooldown`（默认 8 秒）；成功返回文案不再带 QQ 号避免模型念号，工具错误返回中文摘要；
+- **`qq_avatar`**：增加识图本地缓存（`avatar_cache_seconds` 默认 7 天）与 `refresh` 参数；`send_to_chat` 失败在返回文本中明确告知模型图片没发出去；
+- **`_last_poked` 私聊隔离**：私聊按 `private:<QQ>` 存时间戳，不再多人共用一个键；
+- **唤醒提示**：`WAKE_HINT` 提示文字、`qq_react`、`qq_poke` 三者任选、不必每次都用工具。
+
+### 发版与合规修复（解决市场审核拦截）
+- `service_compat.py` 移除 `import logging` / `logging.getLogger("astrbot")`，统一改为 `from astrbot.api import logger`（这是 0.2.1 未通过 AstrBot 市场静态审核的原因）；
+- 从 git 仓库移除误提交的 `data/cmd_config.json` 与 `data/t2i_templates/`（纯本地测试生成的默认配置），`.gitignore` 增加 `/data/`；发布 zip 统一使用 `scripts/package_plugin.py` 打包（自动排除 `data/` 与 `tests/`）；
+- 补回并扩充离线单元测试（覆盖发送感知、新工具与被贴表情感知、旧能力修正，共 55 项测试全部通过）；
+- `README.md` 增加完整的 8 个工具契约表（参数、默认值、权限/冷却限制、返回值与模型接话要求）及同步配置表。
+
 ## 0.2.1 (2026-12-17)
 
 - 适配 AstrBot 4.30.5 官方插件间服务（`context.service`）：发布 `qq-chat` 服务（`is_poke_back_enabled` / `last_poked_at`）并附带类型存根；

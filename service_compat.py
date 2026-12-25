@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Callable, Sequence
 
-logger = logging.getLogger("astrbot")
+from astrbot.api import logger
 
 try:  # AstrBot >= 4.30.4
     from astrbot.api.star import (

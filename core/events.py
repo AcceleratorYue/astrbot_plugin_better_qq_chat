@@ -41,10 +41,27 @@ class ReactionNotice:
     message_id: str
     emoji_ids: tuple[str, ...]
     self_id: str
+    is_add: bool = True
 
     @property
     def is_outgoing(self) -> bool:
         return bool(self.self_id and self.user_id == self.self_id)
+
+
+@dataclass(frozen=True)
+class BanNotice:
+    group_id: str
+    user_id: str
+    operator_id: str
+    duration: int
+    sub_type: str
+    self_id: str
+
+    @property
+    def is_bot_target(self) -> bool:
+        """针对 Bot 本人或全员禁言（user_id 为 0）。"""
+
+        return bool(self.self_id) and self.user_id in (self.self_id, "0", "")
 
 
 def raw_notice(event: AstrMessageEvent) -> dict[str, Any] | None:
@@ -84,6 +101,11 @@ def parse_reaction_notice(event: AstrMessageEvent) -> ReactionNotice | None:
     raw = raw_notice(event)
     if raw is None or str(raw.get("notice_type") or "") != "group_msg_emoji_like":
         return None
+    raw_add = raw.get("is_add", True)
+    is_add = raw_add not in (False, 0, "0", "false", "False")
+    if not is_add:
+        # 取消贴表情不触发跟贴，也不作为“收到新表情”提示
+        return None
     message_id = str(raw.get("message_id") or "")
     if not message_id:
         return None
@@ -109,5 +131,24 @@ def parse_reaction_notice(event: AstrMessageEvent) -> ReactionNotice | None:
         user_id=str(raw.get("user_id") or ""),
         message_id=message_id,
         emoji_ids=tuple(emoji_ids),
+        self_id=_self_id(event, raw),
+        is_add=True,
+    )
+
+
+def parse_ban_notice(event: AstrMessageEvent) -> BanNotice | None:
+    raw = raw_notice(event)
+    if raw is None or str(raw.get("notice_type") or "") != "group_ban":
+        return None
+    try:
+        duration = int(float(raw.get("duration") or 0))
+    except (TypeError, ValueError):
+        duration = 0
+    return BanNotice(
+        group_id=str(raw.get("group_id") or ""),
+        user_id=str(raw.get("user_id") or ""),
+        operator_id=str(raw.get("operator_id") or ""),
+        duration=duration,
+        sub_type=str(raw.get("sub_type") or ""),
         self_id=_self_id(event, raw),
     )

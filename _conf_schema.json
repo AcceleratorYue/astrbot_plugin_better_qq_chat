@@ -15,10 +15,10 @@
     "default": true
   },
   "poke_wake_hint_enabled": {
-    "description": "被唤醒时注入可考虑戳一戳的短提示",
+    "description": "被唤醒时注入互动提示（qq_react / qq_poke 可选，不强制）",
     "type": "bool",
     "default": true,
-    "hint": "只注入一句提示，是否戳由模型决定。"
+    "hint": "提示模型可根据氛围选文字、qq_react 贴表情或 qq_poke，三者任选；关闭后不再注入唤醒互动提示。"
   },
   "active_reply_hint_enabled": {
     "description": "AstrBot 主动回复时注入互动提示",
@@ -30,7 +30,7 @@
     "description": "发送失败后提示模型",
     "type": "bool",
     "default": true,
-    "hint": "回复因禁言、发送频率限制等原因失败时，在下一轮系统提示里告诉模型对方没有收到。"
+    "hint": "回复因禁言、超频、超时等原因发送失败时，在后续若干轮把“已发/未发段落与原因”带给模型（不写入长期历史）。"
   },
   "send_failure_ttl_seconds": {
     "description": "发送失败提示有效期（秒）",
@@ -38,7 +38,49 @@
     "default": 900,
     "min": 60,
     "max": 86400,
-    "hint": "超过这个时间还没有新的模型请求，就丢弃这条失败提示。"
+    "hint": "发送状态提示的有效期（秒）；超过有效期即使没注入满次数也会丢弃。"
+  },
+  "send_failure_max_turns": {
+    "description": "发送状态提示最多注入轮数",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 20,
+    "hint": "避免模型错过单轮提示后误以为没发出去的话已经送达；默认最多带 3 轮。"
+  },
+  "send_failure_verify_mute": {
+    "description": "禁言（120）回执历史核验",
+    "type": "bool",
+    "default": true,
+    "hint": "遇到 result 120 时只读查询最近群消息，若内容其实已在群里（回执误报）则告诉模型已送达、不重复刷屏。"
+  },
+  "send_failure_stop_remaining": {
+    "description": "超频/禁言时截断本轮剩余分段",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后本轮回复遇到 299 超频或 120 禁言会停止继续发送后面的分段，避免每几秒撞一次墙延长限流。"
+  },
+  "send_rate_limit_cooldown_seconds": {
+    "description": "触发超频后的自动互动冷却（秒）",
+    "type": "int",
+    "default": 60,
+    "min": 10,
+    "max": 600,
+    "hint": "触发 299 超频后，本群自动跟戳、自动反戳和 qq_poke 工具在该时间内暂停。"
+  },
+  "send_mute_cooldown_seconds": {
+    "description": "触发禁言后的自动互动冷却（秒）",
+    "type": "int",
+    "default": 600,
+    "min": 60,
+    "max": 86400,
+    "hint": "触发 120 被禁言后自动互动暂停的时间；收到群解禁通知会提前解除。"
+  },
+  "ban_status_notice_enabled": {
+    "description": "禁言/解禁状态通知模型",
+    "type": "bool",
+    "default": true,
+    "hint": "监听到本群对自己或全员禁言/解禁 notice 时，在下一轮给模型附带一句状态背景。"
   },
   "poke_max_times": {
     "description": "单次工具调用最多戳几次",
@@ -46,6 +88,14 @@
     "default": 2,
     "min": 1,
     "max": 3
+  },
+  "poke_tool_target_cooldown": {
+    "description": "qq_poke 同一目标防连戳间隔（秒）",
+    "type": "int",
+    "default": 8,
+    "min": 0,
+    "max": 120,
+    "hint": "同一目标在该秒数内重复调用 qq_poke 会被拒绝并提示不要连戳；0 为关闭。"
   },
   "poke_allow_private": {
     "description": "允许私聊戳一戳",
@@ -118,7 +168,7 @@
     "description": "允许跟戳的群号白名单",
     "type": "string",
     "default": "",
-    "hint": "逗号分隔；留空表示所有群。"
+    "hint": "仅作用于自动跟戳（不影响被戳反戳与表情跟贴）；逗号分隔，留空表示所有群。"
   },
   "blocked_groups": {
     "description": "禁用群号黑名单",
@@ -161,6 +211,34 @@
     "min": 1,
     "max": 3
   },
+  "reaction_received_notice_enabled": {
+    "description": "Bot 被贴表情感知",
+    "type": "bool",
+    "default": true,
+    "hint": "别人给 Bot 自己发的消息贴表情时记录下来，在下一次模型请求时作为轻量背景告知（不要求专门回复）。"
+  },
+  "reaction_received_ttl_seconds": {
+    "description": "被贴表情背景有效期（秒）",
+    "type": "int",
+    "default": 1800,
+    "min": 60,
+    "max": 86400,
+    "hint": "超过该时间未被模型消费的表情反馈记录会自动过期。"
+  },
+  "reaction_received_min_interval": {
+    "description": "被贴表情查询最短间隔（秒）",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 60,
+    "hint": "同一群内两次读取原消息详情（get_msg）的最小间隔，防止表情刷屏打满协议端接口；已缓存消息不受限。"
+  },
+  "emoji_likes_tool_enabled": {
+    "description": "启用 qq_emoji_likes 表情明细工具",
+    "type": "bool",
+    "default": true,
+    "hint": "查询某条消息所有表情汇总数量，或某类表情由谁贴的名单。"
+  },
   "recall_tool_enabled": {
     "description": "启用 qq_recall 工具",
     "type": "bool",
@@ -171,6 +249,14 @@
     "type": "bool",
     "default": true,
     "hint": "关闭后只能撤回 Bot 自己的消息。"
+  },
+  "recall_own_max_age_seconds": {
+    "description": "非管理员撤回 Bot 消息的时间窗（秒）",
+    "type": "int",
+    "default": 300,
+    "min": 0,
+    "max": 86400,
+    "hint": "群友请求撤回 Bot 自己的消息时，默认只允许撤回最近 5 分钟内的（防被话术诱导清历史）；0 表示不限时间。"
   },
   "avatar_tool_enabled": {
     "description": "启用 qq_avatar 工具",
@@ -195,5 +281,41 @@
     "description": "头像识图提示词",
     "type": "string",
     "default": "请客观描述这张 QQ 头像的画面内容：主体、颜色、风格、表情和可见文字。不要猜测身份，不要输出思考过程，80 字以内。"
+  },
+  "avatar_cache_seconds": {
+    "description": "头像画面描述缓存时长（秒）",
+    "type": "int",
+    "default": 604800,
+    "min": 60,
+    "max": 2592000,
+    "hint": "默认缓存 7 天，避免重复调用视觉模型识别同一头像；qq_avatar 传 refresh=true 可强制刷新。"
+  },
+  "like_tool_enabled": {
+    "description": "启用名片点赞/查赞工具",
+    "type": "bool",
+    "default": true,
+    "hint": "启用 qq_like（给 QQ 资料卡点赞）与 qq_like_info（查询名片总赞数/今日新增赞）。"
+  },
+  "like_max_times": {
+    "description": "单次名片点赞最大次数",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 10,
+    "hint": "QQ 协议端单次点赞上限为 10，默认限制到 5 次更稳妥。"
+  },
+  "like_cooldown_seconds": {
+    "description": "同一目标名片点赞冷却（秒）",
+    "type": "int",
+    "default": 3600,
+    "min": 60,
+    "max": 86400,
+    "hint": "对同一个 QQ 默认 1 小时内最多通过工具点一次赞，防刷与防风控。"
+  },
+  "forward_tool_enabled": {
+    "description": "启用 qq_forward 原生转发工具",
+    "type": "bool",
+    "default": true,
+    "hint": "用 QQ 原生接口转发单条消息（保留原图与表情）。转发到当前群不限，跨群或私聊仅限 AstrBot 管理员。"
   }
 }

@@ -55,10 +55,20 @@ def find_reply(event: AstrMessageEvent) -> Reply | None:
 
 
 def resolve_message(event: AstrMessageEvent, which: str) -> tuple[int | str, str]:
-    """解析 current / quoted 消息，返回 (message_id, sender_id)。"""
-    which = str(which or "").strip().lower()
-    if which not in ("current", "quoted"):
-        raise OneBotError("message 只能是 current 或 quoted。")
+    """解析 auto / current / quoted 消息，返回 (message_id, sender_id)。
+
+    auto：有引用消息时取引用消息，否则取当前消息。
+    """
+
+    which = str(which or "auto").strip().lower() or "auto"
+    if which not in ("auto", "current", "quoted"):
+        raise OneBotError("message 只能是 auto、current 或 quoted。")
+    if which == "auto":
+        reply = find_reply(event)
+        if reply is not None:
+            which = "quoted"
+        else:
+            which = "current"
     if which == "current":
         message_id = getattr(event.message_obj, "message_id", None)
         sender_id = event.get_sender_id()

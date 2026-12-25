@@ -36,7 +36,7 @@ class _FakePokeImpl:
 class BetterQQChatServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_service_provide_and_consume_poke(self) -> None:
         reg = PluginServiceRegistry()
-        bq_meta = StarMetadata(author="AcceleratorYue", name="astrbot_plugin_better_qq_chat", version="0.2.1")
+        bq_meta = StarMetadata(author="AcceleratorYue", name="astrbot_plugin_better_qq_chat", version="0.3.0")
         poke_meta = StarMetadata(author="木有知", name="astrbot_plugin_poke_to_llm", version="2.4.0")
 
         class FakeCtx:
