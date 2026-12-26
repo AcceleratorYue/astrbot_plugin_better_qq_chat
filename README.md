@@ -2,11 +2,13 @@
 
 # 更好的QQ聊天交互 · `astrbot_plugin_better_qq_chat`
 
-> AstrBot 插件 · 版本 `0.3.0` · 作者 AcceleratorYue · MIT License  
+> AstrBot 插件 · 版本 `0.4.0` · 作者 AcceleratorYue · MIT License  
 > 仓库：<https://github.com/AcceleratorYue/astrbot_plugin_better_qq_chat>  
 > 兼容：AstrBot `>=4.24,<5`（4.30.4+ 自动使用官方插件服务与 Provider 选择器），平台 `aiocqhttp`
 
-给 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的 QQ Bot 增加更自然的 QQ 互动能力，并能感知**被禁言、发言超频、超时或断线**导致的真实发送结果：
+给 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 的 QQ Bot 增加更自然的 QQ 互动能力、**QQ 小黄脸与贴纸的文字理解**，并能感知**被禁言、发言超频、超时或断线**导致的真实发送结果：
+
+- **QQ 表情理解（0.4.0 新增，内置吸收自 qq_face_to_text）**：自动把用户消息里的 QQ 小黄脸与商城动态贴纸转成文字，模型无需识图即可读懂“[表情:可怜]”等含义；
 
 - **戳一戳**：`qq_poke` 自主戳一戳；被戳可反戳、别人互戳可跟戳；带目标冷却与超频冷却保护；
 - **表情回应**：`qq_react` 贴小表情（支持中英文表情名，含狗头 `doge` 等），可选自动跟贴；
@@ -127,6 +129,34 @@ git clone https://github.com/AcceleratorYue/astrbot_plugin_better_qq_chat
 | 权限 | **转发到当前群**：任何用户可用；**转发到其他群或任何私聊**：仅 `event.is_admin()`（AstrBot 管理员）可用，普通用户返回权限拒绝 |
 | 限制 | 协议端通过本地消息缓存定位原消息（约最近数千条），消息太久远或 QQ 重启找不到缓存时返回友好错误 |
 | 返回 | 成功：`已通过 QQ 原生转发把这条消息发到当前群/目标群/对方私聊。`（提示模型只简短确认、不要复述原消息） |
+
+---
+
+## QQ 表情文字理解（内置吸收自 qq_face_to_text）
+
+0.4.0 起本插件内置了 QQ 表情理解能力。**启用本插件后，请在 AstrBot 插件管理中停用原 `astrbot_plugin_qq_face_to_text` 插件**，避免两套钩子重复处理。
+
+### 与原 `qq_face_to_text` 相比的改进
+
+1. **原位标注，表情位置不丢失**：AstrBot `aiocqhttp` 核心拼接 `message_str` 时会直接丢掉 `Face` 段，原插件只能在句尾附加一个表情列表（例如“今天真[可怜]开心”变成“今天真开心”+ 句尾“可怜”），模型不知道表情在哪。新版默认从 NapCat 原始段按顺序原位重建（如 `今天真[表情:可怜]开心`），纯表情消息也能拿到完整文本；
+2. **不改动事件消息链**：只修改本轮 `ProviderRequest` 的副本字段，不动 `event.message_obj.message` 与 `event.message_str`，因此不会干扰 `debounce`、`context_aware`、`LivingMemory`、`LivingArchive`、`meme_manager` 等依赖组件类型或原始文本的插件；
+3. **临时附加块不写长期历史**：当 `append` 模式或 `req.prompt` 被其他插件改写不宜覆盖时，附加的表情摘要使用 `TextPart(...).mark_as_temp()`（带 `_no_save` 标记），不会像原插件那样因未标 `_no_save` 而沉淀进对话数据库；
+4. **上下文与引用中的数字标签全量翻译**：把历史 `contexts`（字符串及多模态 text 块）、`system_prompt`、`<Quoted Message>` 引用块、以及 `context_aware`（priority `-10`）刚注入文本里的 `[表情:数字]` 统一替换为中文名（本钩子 priority `-120` 在其之后执行）；即使当前消息没有表情也会清理；
+5. **映射扩充至 329 项并修正误标**：对齐 NapCat `QSid` 表，补全原表缺失的 36 个新表情（422–484，如“优雅”“硬撑”“宕机”“给你一拳”“干饭”“对的对的”等），修正 `179` 原表误写的“总督”为“狗头”；优先读 `raw.faceText`；
+6. **修正 `mface` 字段与噪音**：按 NapCat 真实字段 `summary` / `emoji_package_id` / `emoji_id` 读取商城贴纸名，默认不再拼无意义的 `pack=5 sticker=7` 尾巴；
+7. **防刷屏合并与可靠缓存**：连续 3 个及以上相同表情合并为 `[表情:狗头×8]`；缓存键改为 `平台:机器人QQ:message_id` 并使用 LRU 淘汰，`debounce` 超时重建的假事件（丢失 `raw_message`）也能找回原始表情名。
+
+### 相关配置
+
+| 键 | 默认值 | 说明 |
+|---|---|---|
+| `face_understand_enabled` | `true` | 启用 QQ 表情文字理解 |
+| `face_inject_mode` | `inline_prompt` | `inline_prompt` 原位嵌入当前消息文本；`append` 保留原文并末尾临时附加表情摘要 |
+| `face_translate_history` | `true` | 把历史/引用/其他插件文本里的 `[表情:数字]` 替换为中文标签 |
+| `face_merge_repeated` | `true` | 连续 3 个以上相同表情合并为“名字×N” |
+| `face_max_per_message` | `20` | 非原位模式下表情摘要最多列出多少个，超出合并为“等共 N 个” |
+| `face_include_pack_meta` | `false` | 是否附带 pack/sticker 内部编号（默认关闭以减少噪音） |
+| `face_cache_limit` | `2000` | 原始表情解析 LRU 缓存上限（条） |
 
 ---
 

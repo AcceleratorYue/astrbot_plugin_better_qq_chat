@@ -317,5 +317,55 @@
     "type": "bool",
     "default": true,
     "hint": "用 QQ 原生接口转发单条消息（保留原图与表情）。转发到当前群不限，跨群或私聊仅限 AstrBot 管理员。"
+  },
+  "face_understand_enabled": {
+    "description": "启用 QQ 表情文字理解",
+    "type": "bool",
+    "default": true,
+    "hint": "让模型读懂用户消息里的 QQ 小黄脸和商城贴纸（自动转成文字，不额外调用模型，也不改动事件消息链）。内置吸收原 qq_face_to_text 功能后，请停用原 qq_face_to_text 插件避免重复处理。"
+  },
+  "face_inject_mode": {
+    "description": "当前消息表情标注方式",
+    "type": "string",
+    "default": "inline_prompt",
+    "options": [
+      "inline_prompt",
+      "append"
+    ],
+    "hint": "inline_prompt=按原始位置嵌入文本（如“今天真[表情:可怜]开心”，最直观）；append=保留原文并在末尾附加临时表情说明。"
+  },
+  "face_translate_history": {
+    "description": "翻译上下文中的 [表情:数字]",
+    "type": "bool",
+    "default": true,
+    "hint": "把历史对话、引用消息、context_aware 等插件文本里的 [表情:数字] 替换为中文表情名（复制后替换，不改共享历史）。"
+  },
+  "face_merge_repeated": {
+    "description": "合并连续重复表情",
+    "type": "bool",
+    "default": true,
+    "hint": "连续 3 个及以上相同表情合并为“狗头×5”形式，避免表情刷屏撑爆上下文。"
+  },
+  "face_max_per_message": {
+    "description": "单条消息表情说明最大条数（append 模式）",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 100,
+    "hint": "仅在 append 模式或原位标注不可用时生效，超出部分合并为“等共 N 个”。"
+  },
+  "face_include_pack_meta": {
+    "description": "附带表情 pack/sticker 内部编号",
+    "type": "bool",
+    "default": false,
+    "hint": "一般关闭即可：表情名已足够理解，附带 pack/sticker 数字会增加噪音。"
+  },
+  "face_cache_limit": {
+    "description": "表情原始解析缓存上限（条）",
+    "type": "int",
+    "default": 2000,
+    "min": 100,
+    "max": 50000,
+    "hint": "按“平台+机器人QQ+消息ID”做 LRU 缓存，供 debounce 超时补发时找回原始表情名。"
   }
 }

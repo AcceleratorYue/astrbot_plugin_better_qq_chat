@@ -54,6 +54,7 @@ from .core.events import (
     parse_poke_notice,
     parse_reaction_notice,
 )
+from .core.faces import FaceResolver, apply_face_injection
 from .core.onebot import (
     OneBotError,
     call_action,
@@ -112,7 +113,7 @@ class _PokeResponderBridge:
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 SEND_FAILURE_MAX_TURNS = 3
@@ -728,6 +729,64 @@ class BetterQQChatPlugin(Star):
             return ""
         text = str(getattr(response, "completion_text", "") or "").strip()
         return " ".join(text.split())[:500]
+
+    # ------------------------------------------------------------------ #
+    # QQ 表情文字理解（收录自 qq_face_to_text 并增强，不改动事件消息链）
+    # ------------------------------------------------------------------ #
+
+    def _get_face_resolver(self) -> FaceResolver:
+        resolver = getattr(self, "_face_resolver_obj", None)
+        if resolver is None:
+            resolver = FaceResolver()
+            self._face_resolver_obj = resolver
+        return resolver
+
+    @filter.event_message_type(filter.EventMessageType.ALL, priority=1000)
+    async def cache_face_descriptions(self, event: AstrMessageEvent) -> None:
+        """被动缓存含 QQ 表情的原始消息段（供 debounce 重建的假事件找回表情名）。"""
+        if not self._enabled() or not self._bool("face_understand_enabled", True):
+            return
+        if not is_aiocqhttp(event):
+            return
+        merge_threshold = 3 if self._bool("face_merge_repeated", True) else 999999
+        self._get_face_resolver().remember(
+            event,
+            cache_limit=self._int("face_cache_limit", 2000, 100, 50000),
+            include_pack_meta=self._bool("face_include_pack_meta", False),
+            merge_threshold=merge_threshold,
+        )
+
+    @filter.on_llm_request(priority=-120)
+    async def inject_face_understanding(self, event: AstrMessageEvent, req) -> None:
+        """把 QQ 小黄脸/贴纸按真实位置带给模型，并替换历史中的 [表情:数字]。
+
+        priority=-120：晚于 context_aware(-10)、special_days(-100) 等上下文插件，
+        因此能顺带翻译它们刚注入的文本；只修改本次请求 req，不动 event 消息链。
+        """
+        if not self._enabled() or not self._bool("face_understand_enabled", True):
+            return
+        if not is_aiocqhttp(event):
+            return
+        if self._event_extra_get(event, "_bqc_face_done", False):
+            return
+        self._event_extra_set(event, "_bqc_face_done", True)
+        merge_repeated = self._bool("face_merge_repeated", True)
+        merge_threshold = 3 if merge_repeated else 999999
+        mode = self._str("face_inject_mode", "inline_prompt")
+        result = apply_face_injection(
+            event,
+            req,
+            self._get_face_resolver(),
+            mode=mode,
+            translate_history=self._bool("face_translate_history", True),
+            include_pack_meta=self._bool("face_include_pack_meta", False),
+            merge_threshold=merge_threshold,
+            max_faces=self._int("face_max_per_message", 20, 1, 100),
+            merge_repeated=merge_repeated,
+            cache_limit=self._int("face_cache_limit", 2000, 100, 50000),
+        )
+        if result not in ("none", "history_only"):
+            logger.debug("%s 表情理解已注入（%s）", LOG, result)
 
     # ------------------------------------------------------------------ #
     # 唤醒与发送状态提示
@@ -1469,6 +1528,7 @@ class BetterQQChatPlugin(Star):
             "工具：qq_poke / qq_react / qq_recall / qq_avatar / qq_like / qq_like_info / qq_emoji_likes / qq_forward\n"
             "撤回：引用目标消息让 Bot 撤回，或让 Bot 撤回它自己刚发的那句。\n"
             "转发：引用消息让 Bot 用原生转发发到群里（跨群/私聊需管理员）。\n"
+            "表情理解：自动把 QQ 小黄脸/贴纸转成文字（可在配置开启/关闭）。\n"
             "仅支持 aiocqhttp（NapCat / Lagrange）。"
         )
 

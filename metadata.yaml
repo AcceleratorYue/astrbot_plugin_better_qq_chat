@@ -2,7 +2,9 @@ name: astrbot_plugin_better_qq_chat
 display_name: 更好的QQ聊天交互
 short_desc: 让 Bot 会戳一戳、贴表情、撤回、识别头像、名片点赞、查表情回应和原生转发，并感知禁言/超频发送结果。
 desc: |-
-  让 AstrBot 在 QQ 里拥有更自然的互动能力，并能感知禁言、发言超频带来的真实送达结果：
+  让 AstrBot 在 QQ 里拥有更自然的互动能力，读懂 QQ 表情，并能感知禁言、发言超频带来的真实送达结果：
+
+  0. QQ 表情理解：内置吸收 qq_face_to_text 功能，原位标注小黄脸/贴纸并翻译历史 [表情:数字]；
 
   1. 戳一戳：qq_poke 自主戳一戳；唤醒时给可选互动提示；被戳可反戳、别人互戳可跟戳；
   2. 表情回应：qq_react 给引用/当前消息贴表情（支持中英文表情名、狗头等常用表情）；可选跟贴；
@@ -16,7 +18,7 @@ desc: |-
      并联动暂停自动跟戳/反戳；监听到自身禁言/解禁通知时一并告知。
 
   仅支持 aiocqhttp（OneBot v11 / NapCat / Lagrange）。
-version: 0.3.0
+version: 0.4.0
 author: AcceleratorYue
 repo: https://github.com/AcceleratorYue/astrbot_plugin_better_qq_chat
 social_link: https://github.com/AcceleratorYue

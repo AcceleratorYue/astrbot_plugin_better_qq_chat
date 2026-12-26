@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (2026-12-26)
+
+内置收录原 `astrbot_plugin_qq_face_to_text`（本地魔改版）功能并做全面增强：**启用本版本后请停用原 `qq_face_to_text` 插件**，避免重复处理。
+
+- **新增 QQ 表情文字理解**（新增 `core/faces.py` 与钩子 `cache_face_descriptions`、`inject_face_understanding`，默认开启）：
+  - **原位标注**：默认从 OneBot `raw.message` 按真实顺序重建文本，把小黄脸嵌入到它在句子里的实际位置（如 `今天真[表情:可怜]开心`），解决 AstrBot `aiocqhttp` `message_str` 丢弃 `Face` 段导致位置信息丢失的问题；纯表情消息也能得到非空文本；
+  - **不改事件消息链**：只修改本次 `ProviderRequest` 副本，`debounce`、`context_aware`、`LivingMemory`、`LivingArchive`、`meme_manager` 等插件看到的组件链与原始文本完全不变；
+  - **临时块不落历史**：`append` 模式或 `req.prompt` 被其他插件改写时回退为附加 `TextPart(...).mark_as_temp()` 临时摘要，不再像原插件那样把未标 `_no_save` 的“当前消息里的QQ表情”持久化到会话数据库；
+  - **历史/引用/多模态全量翻译**：`translate_history` 在当前消息没有表情时也会执行；覆盖 `system_prompt`、`contexts`（字符串与多模态 text 块）、`<Quoted Message>` 引用块中，以及 `context_aware`（priority `-10`）刚注入文本中的 `[表情:数字]`（钩子 priority 设为 `-120`），复制后替换不改动共享历史；
+  - **表情表补全与修正**：对齐 NapCat `QSid` 表扩充至 **329** 项（补全 422–484 共 36 个缺失表情），修正 `179` 误标为“总督”为“狗头”，保留 `raw.faceText` 优先；
+  - **修正 `mface` 解析**：按 NapCat 真实字段 `summary` / `emoji_package_id` / `emoji_id` 解析商城动态贴纸，默认不再附加无意义的 `pack=... sticker=...` 参数尾巴；
+  - **缓存与防刷屏**：LRU 缓存键改为 `平台:机器人QQ:message_id`（防跨机器人/跨群碰撞，供 `debounce` 无 `raw_message` 假事件找回表情）；连续 ≥3 个相同表情自动合并为“名字×N”；
+  - **新增 7 项配置**：`face_understand_enabled`、`face_inject_mode`、`face_translate_history`、`face_merge_repeated`、`face_max_per_message`、`face_include_pack_meta`、`face_cache_limit`；
+  - 新增 `tests/test_faces.py` 10 项离线单测（覆盖原位位置、纯表情、合并/截断、`_no_save`、prompt 被改写回退、LRU 与跨机器人隔离、历史与引用翻译不改共享对象），全部 65 项测试通过。
+
 ## 0.3.0 (2026-12-25)
 
 大版本升级：重做发送状态感知、修复冷却与配置作用域旧 bug、新增名片点赞/查赞、表情明细查询、Bot 被贴表情感知与 QQ 原生转发四个能力，并逐一完善所有 LLM 工具契约。
