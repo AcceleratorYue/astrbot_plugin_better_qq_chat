@@ -145,7 +145,7 @@ def migrate_legacy_configs(
             if old_key not in legacy:
                 continue
             val = legacy[old_key]
-            if val is None:
+            if val is None or (isinstance(val, str) and val.strip() == ""):
                 continue
             # Only write when target key is absent, None, or an empty/whitespace string (schema empty default)
             cur = _get(new_key, None)
