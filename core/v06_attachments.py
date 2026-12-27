@@ -108,11 +108,16 @@ def migrate_legacy_configs(
         # Locate AstrBot data/config directory
         cdir = config_dir
         if cdir is None:
-            try:
-                from astrbot.core.utils.astrbot_path import get_astrbot_path
-                cdir = Path(get_astrbot_path()) / "data" / "config"
-            except Exception:  # noqa: BLE001
-                cdir = Path.cwd() / "data" / "config"
+            cdir = None
+            # Most reliable: the directory of bqc's own config file (data/config)
+            cp = getattr(config_obj, "config_path", None)
+            if cp:
+                cdir = Path(str(cp)).resolve().parent
+            if cdir is None or not cdir.is_dir():
+                for cand in (Path.cwd() / "data" / "config"):
+                    if cand is not None and cand.is_dir():
+                        cdir = cand
+                        break
         for short, fname in (
             ("vault", "astrbot_plugin_file_vault_config.json"),
             ("reader", "astrbot_plugin_text_file_reader_config.json"),
