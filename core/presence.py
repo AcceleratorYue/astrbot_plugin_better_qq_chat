@@ -122,13 +122,14 @@ class PresenceManager:
 
     async def stop(self) -> None:
         self._stop_event.set()
-        if self._task is not None:
-            self._task.cancel()
+        task = self._task
+        self._task = None
+        if task is not None and not task.done():
+            task.cancel()
             try:
-                await self._task
-            except Exception:  # noqa: BLE001
+                await task
+            except BaseException:  # noqa: BLE001 - child task's CancelledError must never cancel parent terminate
                 pass
-            self._task = None
 
     async def _poll_loop(self) -> None:
         await asyncio.sleep(15)  # let NapCat finish session init after plugin start

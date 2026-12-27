@@ -220,11 +220,11 @@ class BetterQQChatPlugin(Star):
         await self._v05.start()
 
     async def terminate(self) -> None:
-        """清理动态注册的 LLM 工具与后台状态任务，避免重载残留。"""
+        """清理动态注册的 LLM 工具与后台状态任务，避免重载残留（子任务取消异常绝不外泄阻断卸载）。"""
         try:
             await self._v05.stop()
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("%s terminate 清理 v0.5 资源异常（忽略）: %s", LOG, exc)
+        except BaseException as exc:  # noqa: BLE001 - 防止子任务 CancelledError 传播中断卸载流程
+            logger.debug("%s terminate 清理 v0.5 资源异常（忽略）: %r", LOG, exc)
 
     # ------------------------------------------------------------------ #
     # LLM 工具（工具 docstring 即模型可见契约，修改参数/行为时同步更新 README）

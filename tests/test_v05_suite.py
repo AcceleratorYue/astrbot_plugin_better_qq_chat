@@ -291,6 +291,18 @@ class ForwardPackAndForwardReaderTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(str(n["data"]["user_id"]), "123456789")
                 self.assertNotIn("伪造别人", n["data"]["name"])
 
+    async def test_terminate_is_not_cancelled_by_child_poll_task_cancellation(self) -> None:
+        import asyncio as _a
+        p = make_plugin({"habitat_presence_sync_enabled": True})
+        # Create a real background asyncio task that sleeps forever (simulating poll task)
+        async def _forever():
+            await _a.sleep(999)
+        task = _a.create_task(_forever())
+        p._v05.presence._task = task
+        # Run terminate inside outer task to verify it completes instead of raising CancelledError
+        await p.terminate()
+        self.assertTrue(task.cancelled() or task.done())
+
     async def test_pure_forward_injection_and_official_service_proto_methods(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             imgs = []
