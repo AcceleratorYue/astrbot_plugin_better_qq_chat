@@ -335,6 +335,13 @@ class ForwardPackAndForwardReaderTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(callable(getattr(QQChatService, "send_typing_status", None)))
             self.assertTrue(callable(getattr(ForwardReaderService, "summarize_event", None)))
 
+    def test_conf_schema_types_all_valid_for_astrbot(self) -> None:
+        schema = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8-sig"))
+        allowed = {'int', 'float', 'bool', 'string', 'text', 'list', 'file', 'object', 'template_list', 'dict'}
+        for k, v in schema.items():
+            if isinstance(v, dict):
+                self.assertIn(v.get("type"), allowed, f"{k} invalid type {v.get('type')}")
+
     def test_metadata_version_and_compat(self) -> None:
         import yaml
         meta = yaml.safe_load((ROOT / "metadata.yaml").read_text(encoding="utf-8"))

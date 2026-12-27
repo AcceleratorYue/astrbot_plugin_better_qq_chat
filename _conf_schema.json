@@ -577,7 +577,7 @@
     "default": 7200
   },
   "fwd_fetch_timeout_seconds": {
-    "type": "number",
+    "type": "float",
     "description": "单次 NapCat get_forward_msg 超时（秒）",
     "default": 4.0
   },
