@@ -140,7 +140,7 @@ class CardsTests(unittest.TestCase):
 
 class GroupInfoAndAuthTests(unittest.IsolatedAsyncioTestCase):
     async def test_cross_group_owner_only_and_account_list_permission(self) -> None:
-        cfg = {"owner_qq_list": ["2394211873"]}
+        cfg = {"owner_qq_list": ["999888777"]}
         p = make_plugin(cfg)
         calls = []
 
@@ -158,7 +158,7 @@ class GroupInfoAndAuthTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(calls, [])
 
             # owner asking account list -> ok
-            ev_owner = FakeEv([], uid="2394211873")
+            ev_owner = FakeEv([], uid="999888777")
             r_owner = await tool_account_lists_handler(p, ev_owner, "friends")
             self.assertIn("好友A", r_owner)
 
@@ -231,13 +231,13 @@ class PassiveLogAndAdminTests(unittest.IsolatedAsyncioTestCase):
             "admin_ops_master_enabled": True,
             "admin_mod_tool_enabled": True,
             "qzone_post_tool_enabled": True,
-            "owner_qq_list": ["2394211873"],
+            "owner_qq_list": ["999888777"],
         }
         p = make_plugin(cfg)
         ev_nonowner = FakeEv([], gid="100200", uid="12345", is_admin_flag=True)  # even admin cannot pass owner_only for admin setting, but ban allows group manager
 
         # Ban against owner QQ is protected
-        r_prot = await group_admin_mod(p, ev_nonowner, "ban", user_id="2394211873", duration=60, confirm=True)
+        r_prot = await group_admin_mod(p, ev_nonowner, "ban", user_id="999888777", duration=60, confirm=True)
         self.assertIn("安全保护", r_prot)
 
         # Without confirm=True returns preview (no call_action execution)
@@ -257,7 +257,7 @@ class PassiveLogAndAdminTests(unittest.IsolatedAsyncioTestCase):
 
         # qzone_post default ugc_right check and confirm
         with patch("core.admin_ops.call_action", side_effect=fake_act):
-            ev_owner = FakeEv([], uid="2394211873")
+            ev_owner = FakeEv([], uid="999888777")
             r_q = await qzone_post(p, ev_owner, content="今天拍到了晚霞", ugc_right=99, confirm=True)
             self.assertIn("ugc_right", r_q)
             r_q2 = await qzone_post(p, ev_owner, content="今天拍到了晚霞", ugc_right=64, confirm=False)
