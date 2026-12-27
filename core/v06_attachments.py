@@ -142,9 +142,10 @@ def migrate_legacy_configs(
             val = legacy[old_key]
             if val is None:
                 continue
-            # Only write if target key is currently absent or equals schema default and legacy differs
+            # Only write when target key is absent, None, or an empty/whitespace string (schema empty default)
             cur = _get(new_key, None)
-            if cur is None or new_key not in config_obj:
+            is_empty = cur is None or (isinstance(cur, str) and cur.strip() == "")
+            if is_empty or new_key not in config_obj:
                 try:
                     config_obj[new_key] = val
                     migrated.append(new_key)

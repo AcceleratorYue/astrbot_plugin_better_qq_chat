@@ -55,7 +55,7 @@ def make_host(config: dict[str, Any]) -> plugin_main.BetterQQChatPlugin:
 
 class ConfigMigrationTests(unittest.TestCase):
     def test_legacy_migration_preserves_keys_and_vault_path_without_overwrite(self) -> None:
-        cfg = DictConfig()
+        cfg = DictConfig({"vault_root": "", "vault_relative_base": ""})
         legacy = {
             "vault": {"enabled": True, "vault_root": r"C:\mock_vault_root", "relative_base": r"C:\mock_work_base", "retention_days": 60},
             "reader": {"enable": True, "max_chars_total": 30000, "allowed_extensions": [".txt", ".md"]},
