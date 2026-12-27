@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 try:
     from .service_compat import service_contract
@@ -53,4 +53,39 @@ class ForwardReaderService(Protocol):
 
     async def has_forward(self, event: object) -> bool:
         """判断事件是否直接带有合并转发（不发起网络请求）。"""
+        ...
+
+
+@service_contract("file-vault")
+class FileVaultService(Protocol):
+    """供其他插件检索已归档的文件仓库记录（合并自 file_vault 插件）。"""
+
+    async def search(
+        self,
+        keyword: str = "",
+        *,
+        session: str = "",
+        day: str = "",
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        """按条件检索文件仓库记录。"""
+        ...
+
+    async def stats(self) -> dict[str, Any]:
+        """返回文件仓库占用空间、文件数与会话统计。"""
+        ...
+
+
+@service_contract("ocr-read")
+class OcrReadService(Protocol):
+    """供其他插件查询最近一次 OCR 结果与识别本地图片/文档（合并自 deepseek_ocr 插件）。"""
+
+    async def last_ocr(self, umo: str) -> list[dict[str, Any]]:
+        """返回指定会话最近一次识别到的文档/图片 OCR 摘要列表。"""
+        ...
+
+    async def recognize_file(
+        self, file_path: str, *, purpose: str = ""
+    ) -> dict[str, Any]:
+        """对本地已有图片/文档执行一次 OCR 识别（仅在主动调用此方法时消耗外部 OCR API）。"""
         ...

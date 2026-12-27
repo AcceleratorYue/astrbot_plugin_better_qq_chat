@@ -7,6 +7,9 @@
 - 新增互动工具：`qq_set_status`、`qq_dice_rps`、`qq_send_face`、`qq_send_forward_pack`。
 - 高权限工具 `qq_group_admin_mod` 等 7 个默认**全部关闭**，关闭时不注册进模型工具列表（零 Token 占用），需要时必须显式开启并在运行配置 `owner_qq_list` 中设置主人 QQ。
 
+> **v0.6.0 更新（第二步整合）**：文件仓库（`qq_file_vault` 三合一工具）、文本文件读取（自动注入）与 DeepSeek OCR（`/ocr` 命令与自动识别注入）现已内置进本套件，通过官方服务 `file-vault` 与 `ocr-read` 对外提供接口。首次启动会自动从旧独立插件配置文件迁移密钥与存储目录等设置，外部已归档文件不受影响。
+
+
 ---
 
 ![logo](logo.png)

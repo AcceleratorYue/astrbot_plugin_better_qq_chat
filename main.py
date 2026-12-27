@@ -33,7 +33,12 @@ try:
         require_service,
         requires_services,
     )
-    from .service_protocol import ForwardReaderService, QQChatService
+    from .service_protocol import (
+        FileVaultService,
+        ForwardReaderService,
+        OcrReadService,
+        QQChatService,
+    )
 except ImportError:  # pragma: no cover
     from service_compat import (  # type: ignore[no-redef]
         ServiceRequirement,
@@ -43,7 +48,12 @@ except ImportError:  # pragma: no cover
         require_service,
         requires_services,
     )
-    from service_protocol import ForwardReaderService, QQChatService  # type: ignore[no-redef]
+    from service_protocol import (  # type: ignore[no-redef]
+        FileVaultService,
+        ForwardReaderService,
+        OcrReadService,
+        QQChatService,
+    )
 
 from .core.avatar import avatar_url
 from .core.events import (
@@ -83,6 +93,7 @@ from .core.rules import (
 )
 
 from .core.v05_module import V05Controller
+from .core.v06_attachments import AttachmentIntegration
 
 POKE_LLM_PLUGIN_ID = "木有知/astrbot_plugin_poke_to_llm"
 POKE_LLM_SERVICE_ID = "poke-responder"
@@ -143,7 +154,7 @@ class _PokeResponderBridge:
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 SEND_FAILURE_MAX_TURNS = 3
@@ -162,6 +173,36 @@ ACTIVE_REPLY_HINT = (
 )
 
 
+class _FileVaultServiceImpl:
+    def __init__(self, plugin: "BetterQQChatPlugin") -> None:
+        self._plugin = plugin
+
+    async def search(self, keyword: str = "", *, session: str = "", day: str = "", limit: int = 20) -> list[dict[str, Any]]:
+        v6 = getattr(self._plugin, "_v06", None)
+        if v6 is None:
+            return []
+        return await v6.vault_search_service(keyword, session=session, day=day, limit=limit)
+
+    async def stats(self) -> dict[str, Any]:
+        v6 = getattr(self._plugin, "_v06", None)
+        return await v6.vault_stats_service() if v6 is not None else {}
+
+
+class _OcrReadServiceImpl:
+    def __init__(self, plugin: "BetterQQChatPlugin") -> None:
+        self._plugin = plugin
+
+    async def last_ocr(self, umo: str) -> list[dict[str, Any]]:
+        v6 = getattr(self._plugin, "_v06", None)
+        return await v6.ocr_last_service(umo) if v6 is not None else []
+
+    async def recognize_file(self, file_path: str, *, purpose: str = "") -> dict[str, Any]:
+        v6 = getattr(self._plugin, "_v06", None)
+        if v6 is None:
+            return {"ok": False, "error": "OCR 服务未初始化", "text": ""}
+        return await v6.ocr_recognize_service(file_path, purpose=purpose)
+
+
 class BetterQQChatPlugin(Star):
     """QQ 互动工具与事件响应。"""
 
@@ -178,6 +219,7 @@ class BetterQQChatPlugin(Star):
         self._poke_bridge = _PokeResponderBridge()
         self._ensure_runtime_state()
         self._v05 = V05Controller(self)
+        self._v06 = AttachmentIntegration(self)
         logger.info(
             "%s v%s 已加载 | 群跟戳概率 %.2f | 被戳反戳 %s | 表情跟贴 %s",
             LOG,
@@ -215,9 +257,12 @@ class BetterQQChatPlugin(Star):
             self.context,
             (QQChatService, _QQChatServiceImpl(self)),
             (ForwardReaderService, _ForwardReaderServiceImpl(self)),
+            (FileVaultService, _FileVaultServiceImpl(self)),
+            (OcrReadService, _OcrReadServiceImpl(self)),
         )
         attach_component(self.context, self._poke_bridge)
         await self._v05.start()
+        await self._v06.start()
 
     async def terminate(self) -> None:
         """清理动态注册的 LLM 工具与后台状态任务，避免重载残留（子任务取消异常绝不外泄阻断卸载）。"""
@@ -225,6 +270,12 @@ class BetterQQChatPlugin(Star):
             await self._v05.stop()
         except BaseException as exc:  # noqa: BLE001 - 防止子任务 CancelledError 传播中断卸载流程
             logger.debug("%s terminate 清理 v0.5 资源异常（忽略）: %r", LOG, exc)
+        try:
+            v06 = getattr(self, "_v06", None)
+            if v06 is not None:
+                await v06.stop()
+        except BaseException as exc:  # noqa: BLE001
+            logger.debug("%s terminate 清理 v0.6 资源异常（忽略）: %r", LOG, exc)
 
     # ------------------------------------------------------------------ #
     # LLM 工具（工具 docstring 即模型可见契约，修改参数/行为时同步更新 README）
@@ -805,6 +856,37 @@ class BetterQQChatPlugin(Star):
             include_pack_meta=self._bool("face_include_pack_meta", False),
             merge_threshold=merge_threshold,
         )
+
+    @filter.event_message_type(filter.EventMessageType.ALL, priority=-1000)
+    async def on_message_v06_attachments(self, event: AstrMessageEvent) -> None:
+        """v0.6 附件预缓存：文本文件内容预读 + 文件仓库自动归档（互不冲突）。"""
+        v06 = getattr(self, "_v06", None)
+        if v06 is not None:
+            async for out in v06.on_message_attachments(event):
+                yield out
+
+    @filter.on_llm_request(priority=-1205)
+    async def inject_text_file_contents(self, event: AstrMessageEvent, req) -> None:
+        """v0.6 文本附件内容注入（在图片 OCR 与卡片/转发注入之前处理文本文件）。"""
+        v06 = getattr(self, "_v06", None)
+        if v06 is not None:
+            await v06.inject_text_reader(event, req)
+
+    @filter.on_llm_request(priority=-1255)
+    async def inject_ocr_contents(self, event: AstrMessageEvent, req) -> None:
+        """v0.6 OCR 识别结果注入（优先于文本读取写入以保留顺序）。"""
+        v06 = getattr(self, "_v06", None)
+        if v06 is not None:
+            await v06.inject_ocr(event, req)
+
+    @filter.command("ocr", alias=["读图", "识别图片"], priority=100)
+    async def cmd_ocr_manual(self, event: AstrMessageEvent):
+        """手动执行一次 OCR 识别当前或引用的图片/文档。"""
+        v06 = getattr(self, "_v06", None)
+        if v06 is None:
+            return
+        async for out in v06.cmd_ocr_manual(event):
+            yield out
 
     @filter.on_llm_request(priority=-121)
     async def inject_v05_context_and_forwards(self, event: AstrMessageEvent, req) -> None:

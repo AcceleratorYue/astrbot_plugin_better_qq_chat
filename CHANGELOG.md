@@ -1,3 +1,26 @@
+## 0.6.0 (2026-12-27)
+
+「QQ 交互与信息套件」第二步整合：并入文件仓库（file_vault）、文本文件读取（text_file_reader）与 DeepSeek OCR（deepseek_ocr），三个独立轻量插件的能力统一收进套件。
+
+### 1. 文件仓库并入（`core/vault_module.py` + `core/vault_storage.py`）
+- 保留原有自动归档策略（引用附件、群聊/私聊被 @ 文件、工作区路径白名单与下载安全校验）、外部 `index.jsonl` 索引兼容、保留期清理与配额清理；
+- 工具整合：原 3 个工具 `vault_save` / `vault_search` / `vault_stats` 合并为一个动态工具 **`qq_file_vault`**（`action: save | search | stats`），开关 `vault_tool_enabled`（默认开启）；
+- 配置前缀：`vault_*`（如 `vault_root`、`vault_enable`、`vault_max_file_mb`）。开源默认路径去个人化（留空时默认存到 AstrBot 插件数据目录下的 `file_vault`），本机旧配置中的 `vault_root` 会自动迁移保留。
+
+### 2. 文本文件读取并入（`core/text_reader_module.py`）
+- 原 `on_message` 预读缓存 + `on_llm_request` 文本附件内容注入逻辑原样内置（支持 `.txt/.md` 等扩展名、编码自动识别、大小与字数上限、引用文件标注来源、防指令注入提示）；
+- 配置前缀：`reader_*`（如 `reader_enable`、`reader_enable_in_groups`、`reader_max_chars_total`）；纯提示词注入，不新增任何 LLM 工具。
+
+### 3. DeepSeek OCR 并入（`core/ocr_module.py`）
+- 原 OCR 识别、文档/图片选择、尺寸过滤、SHA256 正缓存与负缓存、上下文临时注入、`/ocr` 指令全部原样内置（保留 `SKIP_EXTENSIONS` 纯文本格式交给文本读取模块，职责互补不重叠）；
+- 配置前缀：`ocr_*`（如 `ocr_api_key`、`ocr_api_base`、`ocr_enable`、`ocr_auto_inject`）；密钥默认留空时可继续复用 AstrBot 内置 DeepSeek 配置；
+- 不新增任何 LLM 工具；继续提供 `/ocr`（别名 `/读图`、`/识别图片`）手动命令与官方服务。
+
+### 4. 官方插件服务扩展与配置无缝迁移
+- 通过官方 `context.service` 同时发布 4 个服务：`qq-chat`、`forward-reader`、**`file-vault`**（`search`/`stats`）、**`ocr-read`**（`last_ocr`/`recognize_file`），协议方法签名与旧独立插件完全兼容。
+- 首次启动自动执行一次性旧配置迁移（`migrate_legacy_configs`）：从 `data/config/` 下原三个插件的 JSON 配置中读取 `api_key`、`vault_root`、`relative_base`、各类开关与上限，按前缀映射写入套件配置并持久化（不覆盖套件中已显式修改的非空值）。外部文件存储目录 `file_vault` 中的全部文件与 `index.jsonl` 原封不动保留。
+- 全部引擎的 `terminate()` 安全清理后台任务，不会将 `CancelledError` 外泄阻断热重载。
+
 ## 0.5.0 (2026-12-27)
 
 升级方向：在原有 QQ 表情/戳一戳/贴表情/撤回/头像/点赞/单条转发能力之上，加入「群资料与卡片信息获取 + 在线状态/打字状态/日常互动 + 高权限群管（默认全关）+ 合并转发阅读」四大能力，逐步整合为零散插件收敛的 QQ 交互与信息套件。
