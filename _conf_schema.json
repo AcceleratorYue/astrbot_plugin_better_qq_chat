@@ -367,5 +367,238 @@
     "min": 100,
     "max": 50000,
     "hint": "按“平台+机器人QQ+消息ID”做 LRU 缓存，供 debounce 超时补发时找回原始表情名。"
+  },
+  "card_parse_enabled": {
+    "type": "bool",
+    "description": "解析入站分享卡片与结构化段（JSON/音乐/位置/名片/骰子猜拳）",
+    "default": true
+  },
+  "card_parse_max_per_msg": {
+    "type": "int",
+    "description": "单轮最多注入卡片摘要数",
+    "default": 5
+  },
+  "group_info_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_group_info（群资料/公告/精华/荣誉/禁言名单）",
+    "default": true
+  },
+  "group_files_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_group_files（群文件目录与下载直链）",
+    "default": true
+  },
+  "account_lists_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_account_lists（好友/已加群列表）",
+    "default": true
+  },
+  "cross_group_query_owner_only": {
+    "type": "bool",
+    "description": "跨群查询仅限主人 QQ",
+    "default": true
+  },
+  "owner_qq_list": {
+    "type": "list",
+    "description": "主人 QQ 号列表（高危与隐私操作白名单，通用默认留空）",
+    "default": [],
+    "items": {
+      "type": "string"
+    }
+  },
+  "habitat_presence_sync_enabled": {
+    "type": "bool",
+    "description": "联动 inner_habitat 状态自动切换 QQ 在线状态",
+    "default": true
+  },
+  "habitat_presence_poll_seconds": {
+    "type": "int",
+    "description": "状态联动轮询间隔（秒）",
+    "default": 300
+  },
+  "habitat_presence_min_change_seconds": {
+    "type": "int",
+    "description": "在线状态最小变更间隔（秒）",
+    "default": 600
+  },
+  "habitat_longnick_sync_enabled": {
+    "type": "bool",
+    "description": "自动同步个性签名（防风控默认关闭）",
+    "default": false
+  },
+  "habitat_longnick_min_change_seconds": {
+    "type": "int",
+    "description": "自动签名最小变更间隔（秒）",
+    "default": 21600
+  },
+  "set_status_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_set_status（手动改在线状态/签名）",
+    "default": true
+  },
+  "typing_input_status_enabled": {
+    "type": "bool",
+    "description": "允许私聊发送「对方正在输入…」状态（QQChatService）",
+    "default": true
+  },
+  "dice_rps_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_dice_rps（骰子/猜拳）",
+    "default": true
+  },
+  "send_face_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_send_face（发送原生小黄脸）",
+    "default": true
+  },
+  "forward_pack_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_send_forward_pack（主动打包发合并转发）",
+    "default": true
+  },
+  "passive_group_events_enabled": {
+    "type": "bool",
+    "description": "进退群/管理变动/文件上传仅记录不触发互动（下次模型请求时轻量参考）",
+    "default": true
+  },
+  "passive_group_events_ttl_seconds": {
+    "type": "int",
+    "description": "被动群事件背景保留时长（秒）",
+    "default": 21600
+  },
+  "bot_display_name": {
+    "type": "string",
+    "description": "打包合并转发时的节点显示名（空则用默认 Bot）",
+    "default": ""
+  },
+  "admin_ops_master_enabled": {
+    "type": "bool",
+    "description": "高权限群管总开关（开启后仍需各子开关开启，默认全关且不进工具列表）",
+    "default": false
+  },
+  "admin_mod_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_group_admin_mod（禁言/踢人/设管理，默认关）",
+    "default": false
+  },
+  "group_manage_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_group_manage（改群名/群头像/名片/头衔，默认关）",
+    "default": false
+  },
+  "notice_essence_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_group_notice_essence（群公告/精华/群待办，默认关）",
+    "default": false
+  },
+  "group_file_manage_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_group_file_manage（群文件上传/删除，默认关）",
+    "default": false
+  },
+  "profile_manage_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_profile_manage（Bot 资料/头像/好友备注，默认关）",
+    "default": false
+  },
+  "request_manage_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_request_manage（审批加群/好友申请，默认关）",
+    "default": false
+  },
+  "qzone_post_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_qzone_post（QQ 空间说说，默认关、仅主人、confirm=true、限次）",
+    "default": false
+  },
+  "qzone_daily_max_posts": {
+    "type": "int",
+    "description": "每日最多发布说说条数",
+    "default": 2
+  },
+  "admin_ban_max_seconds": {
+    "type": "int",
+    "description": "单次禁言时长上限（秒）",
+    "default": 604800
+  },
+  "enable_forward_read": {
+    "type": "bool",
+    "description": "启用合并转发阅读功能",
+    "default": true
+  },
+  "fwd_auto_inject": {
+    "type": "bool",
+    "description": "自动向主模型注入合并转发完整内容（含纯转发+@ 抢救）",
+    "default": true
+  },
+  "fwd_reply_expand": {
+    "type": "bool",
+    "description": "展开被引用的合并转发",
+    "default": true
+  },
+  "fwd_include_images": {
+    "type": "bool",
+    "description": "主模型阅读合并转发时附带转发包内图片",
+    "default": true
+  },
+  "fwd_max_images": {
+    "type": "int",
+    "description": "合并转发单次最多附带图片数",
+    "default": 3
+  },
+  "fwd_max_prompt_chars": {
+    "type": "int",
+    "description": "单次注入合并转发最大字符数",
+    "default": 1600
+  },
+  "fwd_max_nodes_render": {
+    "type": "int",
+    "description": "单次注入合并转发最多展示节点条数",
+    "default": 40
+  },
+  "fwd_max_depth": {
+    "type": "int",
+    "description": "合并转发嵌套最大展示层数",
+    "default": 4
+  },
+  "fwd_brief_max_chars": {
+    "type": "int",
+    "description": "入口预写入的合并转发短摘要字符上限",
+    "default": 500
+  },
+  "fwd_cache_size": {
+    "type": "int",
+    "description": "合并转发解析缓存条数上限",
+    "default": 300
+  },
+  "fwd_cache_ttl_seconds": {
+    "type": "int",
+    "description": "合并转发解析缓存有效期（秒）",
+    "default": 7200
+  },
+  "fwd_fetch_timeout_seconds": {
+    "type": "number",
+    "description": "单次 NapCat get_forward_msg 超时（秒）",
+    "default": 4.0
+  },
+  "fwd_max_get_forward_calls": {
+    "type": "int",
+    "description": "单次解析最多 get_forward_msg 调用次数",
+    "default": 6
+  },
+  "scene_brief_chars": {
+    "type": "int",
+    "description": "提供给插件联动服务的转发短摘要默认长度",
+    "default": 200
+  },
+  "fwd_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_read_forward（分页查看合并转发原文）",
+    "default": true
+  },
+  "fwd_manual_cmd_enabled": {
+    "type": "bool",
+    "description": "启用指令 /查看转发（纯文字输出不调用模型）",
+    "default": true
   }
 }

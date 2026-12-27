@@ -1,3 +1,14 @@
+# 更好的 QQ 聊天交互（QQ 交互与信息套件）
+
+> **v0.5.0 更新**：本插件已升级为集「QQ 表情理解、戳一戳/贴表情/撤回/头像/点赞/转发」「合并转发阅读（内置吸收原 forward_reader）」「群资料/群文件/好友群列表与分享卡片解析」「在线状态/输入状态/骰子小黄脸/打包合并转发」「高权限群管操作（默认全关）」于一体的 QQ 交互与信息套件。
+
+- 合并转发阅读：自动展开直接发送或被引用的合并转发（默认附 3 张压缩图可配），支持 `/查看转发` 指令与工具 `qq_read_forward`；通过官方 `context.service` 提供 `forward-reader` 服务（已接入消息发送门控、LivingArchive 等插件）。
+- 新增只读查询工具：`qq_group_info`、`qq_group_files`、`qq_account_lists`（跨群/好友列表仅限主人 `owner_qq_list`）。
+- 新增互动工具：`qq_set_status`、`qq_dice_rps`、`qq_send_face`、`qq_send_forward_pack`。
+- 高权限工具 `qq_group_admin_mod` 等 7 个默认**全部关闭**，关闭时不注册进模型工具列表（零 Token 占用），需要时必须显式开启并在运行配置 `owner_qq_list` 中设置主人 QQ。
+
+---
+
 ![logo](logo.png)
 
 # 更好的QQ聊天交互 · `astrbot_plugin_better_qq_chat`

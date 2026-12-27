@@ -1,3 +1,34 @@
+## 0.5.0 (2026-12-27)
+
+升级方向：在原有 QQ 表情/戳一戳/贴表情/撤回/头像/点赞/单条转发能力之上，加入「群资料与卡片信息获取 + 在线状态/打字状态/日常互动 + 高权限群管（默认全关）+ 合并转发阅读」四大能力，逐步整合为零散插件收敛的 QQ 交互与信息套件。
+
+### 1. 合并转发阅读正式并入（吸收自 `astrbot_plugin_forward_reader`）
+- 核心解析子包内置于 `core/forward_reader/`（节点/内联嵌套/图片/表情/卡片文字化/防闭合标签注入/LRU 缓存与 single-flight/超时降级），由本插件通过官方 `context.service` 直接发布 **`forward-reader`** 服务（接口签名与旧独立插件完全一致）。
+- 自动注入主模型请求：支持顶层直接合并转发（含「纯合并转发 + @」空文本被内核丢弃的抢救）、被引用合并转发展开、与内核 `<Quoted Message>` 去重；默认附带最多 **3 张压缩图**（`fwd_include_images` 开关与 `fwd_max_images` 数量可配）。
+- 动态工具 **`qq_read_forward`**（分页读取合并转发原文，替代原 `view_forward_record` 名称以统一套件命名）与指令 **`/查看转发`**（别名 `/看转发`，纯文字输出不调用任何模型）。
+
+### 2. 第一梯队：群资料、文件与分享卡片解析（默认开启，只读）
+- `core/cards.py`：解析入站 JSON 小程序/B站/图文/音乐卡、XML、位置、名片、骰子、猜拳段，剥离 token/preview 等追踪与敏感参数，使用 `TextPart.mark_as_temp()` 临时注入 `<shared_card_note>`，**不写入会话历史**；与合并转发包内卡片严格分工（包内卡片只在合并转发块内渲染，外层不重复注入）。
+- 新增 3 个合并只读工具（支持跨群严格限主人 QQ）：
+  - `qq_group_info`（群资料/公告/精华/荣誉/禁言名单/剩余 @全体 次数）；
+  - `qq_group_files`（群文件根目录、子文件夹、临时下载直链）；
+  - `qq_account_lists`（好友列表、已加群列表，仅限主人 QQ）。
+
+### 3. 第二梯队：状态、打字与互动（默认开启，带节流护栏）
+- `core/presence.py`：通过官方 `HabitatStateService` 零等待读取 `inner_habitat` 状态，纯本地映射 QQ 在线状态（睡觉中/离开/被掏空/去旅行/学习中/摸鱼中），后台定时同步，切换间隔 ≥10 分钟；手动设置后锁定自动联动 2 小时。个性签名自动同步默认关闭（防风控，签名用本地模板拼接不调模型）。
+- 新增工具：`qq_set_status`（管理员/主人）、`qq_dice_rps`（骰子/猜拳，3 秒冷却）、`qq_send_face`（发送原生 QQ 小黄脸）、`qq_send_forward_pack`（打包 2–20 段内容发合并转发，**固定以 Bot 自己的 QQ 署名禁止伪造他人**，图片限 AstrBot 安全目录）。
+- `QQChatService` 新增 `send_typing_status(user_id, event_type=1)`：5 秒节流发送私聊「对方正在输入…」，供 `smart_segment`（0.4.2+）在打字间隔期间联动调用。
+- `core/passive_log.py`：进退群/管理变动/文件上传与加群申请仅记录到环形缓冲（**绝不调用 `event.send`、绝不触发 LLM 或欢迎语**），仅在后续真实触发模型请求时用 `mark_as_temp()` 提供简短知情背景。
+
+### 4. 第三梯队：高权限管理操作（代码上线但全部默认关闭）
+- 总开关 `admin_ops_master_enabled` 默认 `false`，7 个子开关默认全部 `false`（含 `qq_qzone_post` QQ 空间说说）。
+- **关闭态完全不调用 `add_llm_tools` 注册（0 工具栏 Token 消耗、模型不可见）**；开启后仍需运行期鉴权（高危仅限主人 QQ）+ 危险操作 `confirm=true` 二次确认 + 保护名单（禁止对主人/Bot 自身禁言踢人）+ `audit.log` 全量审计 + 每日次数限制（说说默认每日最多 2 条）。
+- 所有动态工具在 `terminate()` 中通过 `unregister_llm_tool` 完整清理，重载零残留。
+
+### 5. 兼容与安全
+- `astrbot_version` 更新为 `>=4.30.4,<5`（官方 `context.service` 服务提供与协作要求），仓库配置默认值完全去个人化（`owner_qq_list` 默认 `[]`）；运行配置需在 `owner_qq_list` 中配置主人 QQ 以启用主人专属操作。
+- 新增 `tests/test_v05_suite.py` 专项测试，全量离线测试通过，未调用任何模型 API。
+
 # Changelog
 
 ## 0.4.0 (2026-12-26)

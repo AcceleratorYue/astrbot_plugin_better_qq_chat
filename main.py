@@ -33,7 +33,7 @@ try:
         require_service,
         requires_services,
     )
-    from .service_protocol import QQChatService
+    from .service_protocol import ForwardReaderService, QQChatService
 except ImportError:  # pragma: no cover
     from service_compat import (  # type: ignore[no-redef]
         ServiceRequirement,
@@ -43,7 +43,7 @@ except ImportError:  # pragma: no cover
         require_service,
         requires_services,
     )
-    from service_protocol import QQChatService  # type: ignore[no-redef]
+    from service_protocol import ForwardReaderService, QQChatService  # type: ignore[no-redef]
 
 from .core.avatar import avatar_url
 from .core.events import (
@@ -82,6 +82,8 @@ from .core.rules import (
     split_set,
 )
 
+from .core.v05_module import V05Controller
+
 POKE_LLM_PLUGIN_ID = "木有知/astrbot_plugin_poke_to_llm"
 POKE_LLM_SERVICE_ID = "poke-responder"
 
@@ -96,6 +98,34 @@ class _QQChatServiceImpl:
     async def last_poked_at(self, group_id: str = "") -> float:
         key = str(group_id or "").strip() or "_private"
         return float(self._plugin._last_poked.get(key, 0.0) or 0.0)
+
+    async def send_typing_status(self, user_id: str, event_type: int = 1) -> bool:
+        v05 = getattr(self._plugin, "_v05", None)
+        if v05 is None:
+            return False
+        return await v05.presence.send_typing_status(user_id, event_type)
+
+
+class _ForwardReaderServiceImpl:
+    """Implements the integrated forward-reader service protocol."""
+
+    def __init__(self, plugin: "BetterQQChatPlugin") -> None:
+        self._plugin = plugin
+
+    async def summarize_event(self, event: object, max_chars: int | None = None) -> str:
+        return await self._plugin._v05.svc_summarize_event(event, max_chars=max_chars)
+
+    async def expand_event(self, event: object, max_chars: int | None = None, max_nodes: int | None = None) -> str:
+        return await self._plugin._v05.svc_expand_event(event, max_chars=max_chars, max_nodes=max_nodes)
+
+    async def summarize_forward_id(self, forward_id: str, max_chars: int | None = None) -> str:
+        return await self._plugin._v05.svc_summarize_forward_id(forward_id, max_chars=max_chars)
+
+    async def expand_forward_id(self, forward_id: str, offset: int = 0, limit: int | None = None, max_chars: int | None = None) -> str:
+        return await self._plugin._v05.svc_expand_forward_id(forward_id, offset=offset, limit=limit, max_chars=max_chars)
+
+    async def has_forward(self, event: object) -> bool:
+        return await self._plugin._v05.svc_has_forward(event)
 
 
 @requires_services([ServiceRequirement("poke", POKE_LLM_PLUGIN_ID, POKE_LLM_SERVICE_ID)])
@@ -113,7 +143,7 @@ class _PokeResponderBridge:
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 SEND_FAILURE_MAX_TURNS = 3
@@ -147,6 +177,7 @@ class BetterQQChatPlugin(Star):
         self._last_poked: dict[str, float] = {}
         self._poke_bridge = _PokeResponderBridge()
         self._ensure_runtime_state()
+        self._v05 = V05Controller(self)
         logger.info(
             "%s v%s 已加载 | 群跟戳概率 %.2f | 被戳反戳 %s | 表情跟贴 %s",
             LOG,
@@ -179,9 +210,21 @@ class BetterQQChatPlugin(Star):
             self._send_failures = self._send_notices
 
     async def initialize(self) -> None:
-        """发布 qq-chat 官方服务并挂载 poke-responder 协作组件。"""
-        provide_services(self.context, (QQChatService, _QQChatServiceImpl(self)))
+        """发布官方服务（qq-chat 与集成后的 forward-reader），挂载协作组件并按开关动态注册工具。"""
+        provide_services(
+            self.context,
+            (QQChatService, _QQChatServiceImpl(self)),
+            (ForwardReaderService, _ForwardReaderServiceImpl(self)),
+        )
         attach_component(self.context, self._poke_bridge)
+        await self._v05.start()
+
+    async def terminate(self) -> None:
+        """清理动态注册的 LLM 工具与后台状态任务，避免重载残留。"""
+        try:
+            await self._v05.stop()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("%s terminate 清理 v0.5 资源异常（忽略）: %s", LOG, exc)
 
     # ------------------------------------------------------------------ #
     # LLM 工具（工具 docstring 即模型可见契约，修改参数/行为时同步更新 README）
@@ -741,6 +784,13 @@ class BetterQQChatPlugin(Star):
             self._face_resolver_obj = resolver
         return resolver
 
+    @filter.event_message_type(filter.EventMessageType.ALL, priority=510000)
+    async def on_message_v05_entry(self, event: AstrMessageEvent) -> None:
+        """v0.5 入口：缓存结构化卡片摘要并在顶层有合并转发时写入摘要，避免纯转发被内核丢弃。"""
+        v05 = getattr(self, "_v05", None)
+        if v05 is not None:
+            await v05.on_message_entry(event)
+
     @filter.event_message_type(filter.EventMessageType.ALL, priority=1000)
     async def cache_face_descriptions(self, event: AstrMessageEvent) -> None:
         """被动缓存含 QQ 表情的原始消息段（供 debounce 重建的假事件找回表情名）。"""
@@ -755,6 +805,13 @@ class BetterQQChatPlugin(Star):
             include_pack_meta=self._bool("face_include_pack_meta", False),
             merge_threshold=merge_threshold,
         )
+
+    @filter.on_llm_request(priority=-121)
+    async def inject_v05_context_and_forwards(self, event: AstrMessageEvent, req) -> None:
+        """v0.5 注入：分享卡片临时 TextPart、仅感知群事件提示、合并转发完整正文与图片。"""
+        v05 = getattr(self, "_v05", None)
+        if v05 is not None:
+            await v05.on_llm_request(event, req)
 
     @filter.on_llm_request(priority=-120)
     async def inject_face_understanding(self, event: AstrMessageEvent, req) -> None:
@@ -1093,6 +1150,15 @@ class BetterQQChatPlugin(Star):
         if not self._enabled() or not is_aiocqhttp(event):
             return
         self._ensure_runtime_state()
+        v05 = getattr(self, "_v05", None)
+        if v05 is not None:
+            raw_notice = getattr(getattr(event, "message_obj", None), "raw_message", None)
+            if isinstance(raw_notice, dict):
+                try:
+                    raw_dict = dict(raw_notice)
+                except Exception:  # noqa: BLE001
+                    raw_dict = {}
+                v05.on_notice_raw(event, raw_dict)
 
         ban = parse_ban_notice(event)
         if ban is not None:
@@ -1519,6 +1585,15 @@ class BetterQQChatPlugin(Star):
     # ------------------------------------------------------------------ #
     # 帮助与内部工具方法
     # ------------------------------------------------------------------ #
+
+    @filter.command("查看转发", alias=["看转发"], priority=100)
+    async def cmd_view_forward(self, event: AstrMessageEvent, offset: int = 0, limit: int = 30):
+        """查看合并转发的纯文字内容（回复合并转发使用，或 /查看转发 起始序号 条数）。"""
+        v05 = getattr(self, "_v05", None)
+        if v05 is None:
+            return
+        async for out in v05.cmd_view_forward(event, offset, limit):
+            yield out
 
     @filter.command("qq交互", alias=["betterqq", "qqchat"])
     async def help_command(self, event: AstrMessageEvent):

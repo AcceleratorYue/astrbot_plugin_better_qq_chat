@@ -1,6 +1,6 @@
 name: astrbot_plugin_better_qq_chat
 display_name: 更好的QQ聊天交互
-short_desc: 让 Bot 会戳一戳、贴表情、撤回、识别头像、名片点赞、查表情回应和原生转发，并感知禁言/超频发送结果。
+short_desc: QQ 交互与信息套件：戳一戳/贴表情/表情理解、合并转发阅读、群资料/文件/卡片查询、在线状态与主动状态联动，并具备严格默认关闭的高权限群管能力。
 desc: |-
   让 AstrBot 在 QQ 里拥有更自然的互动能力，读懂 QQ 表情，并能感知禁言、发言超频带来的真实送达结果：
 
@@ -18,11 +18,11 @@ desc: |-
      并联动暂停自动跟戳/反戳；监听到自身禁言/解禁通知时一并告知。
 
   仅支持 aiocqhttp（OneBot v11 / NapCat / Lagrange）。
-version: 0.4.0
+version: 0.5.0
 author: AcceleratorYue
 repo: https://github.com/AcceleratorYue/astrbot_plugin_better_qq_chat
 social_link: https://github.com/AcceleratorYue
-astrbot_version: ">=4.24,<5"
+astrbot_version: ">=4.30.4,<5"
 support_platforms:
   - aiocqhttp
 tags:
