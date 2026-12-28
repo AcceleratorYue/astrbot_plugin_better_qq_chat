@@ -9,7 +9,7 @@ desc: |-
   3. 群资料与分享卡片：解析 B站/小程序/图文/音乐卡片、位置、名片、骰子猜拳等盲区段；提供群资料/公告/精华查询、群文件目录取链与主人专属好友群列表工具；
   4. 状态与日常互动：联动 inner_habitat 自动切换在线状态（个性签名默认关），支持私聊正在输入状态、骰子/猜拳、原生小黄脸与打包合并转发；群变动仅感知不触发；
   5. 高权限群管（默认全关、关闭零注册）：禁言踢人、群管理、公告精华、文件管理、资料管理、申请审批与 QQ 空间说说（需显式开启 + 鉴权 + confirm 确认）。
-version: 0.7.0
+version: 0.7.1
 author: AcceleratorYue
 repo: https://github.com/AcceleratorYue/astrbot_plugin_better_qq_chat
 social_link: https://github.com/AcceleratorYue

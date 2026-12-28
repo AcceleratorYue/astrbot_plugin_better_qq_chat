@@ -65,6 +65,10 @@ from .core.events import (
     parse_reaction_notice,
 )
 from .core.faces import FaceResolver, apply_face_injection
+from .core.group_identity import (
+    install_group_identity_tools,
+    uninstall_group_identity_tools,
+)
 from .core.onebot import (
     OneBotError,
     call_action,
@@ -156,7 +160,7 @@ class _PokeResponderBridge:
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 SEND_FAILURE_MAX_TURNS = 3
@@ -222,6 +226,7 @@ class BetterQQChatPlugin(Star):
         self._ensure_runtime_state()
         self._v05 = V05Controller(self)
         self._v06 = AttachmentIntegration(self)
+        self._group_identity_tool_names: list[str] = []
         logger.info(
             "%s v%s 已加载 | 群跟戳概率 %.2f | 被戳反戳 %s | 表情跟贴 %s",
             LOG,
@@ -266,6 +271,10 @@ class BetterQQChatPlugin(Star):
         await self._v05.start()
         await self._v06.start()
         try:
+            self._group_identity_tool_names = install_group_identity_tools(self)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("%s 注册群身份查询工具失败（不影响核心功能）: %s", LOG, exc)
+        try:
             register_web_apis(self.context, self)
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s 注册新版插件 WebUI API 失败（不影响核心功能）: %s", LOG, exc)
@@ -284,6 +293,10 @@ class BetterQQChatPlugin(Star):
             logger.debug("%s terminate 清理 v0.6 资源异常（忽略）: %r", LOG, exc)
         try:
             unregister_web_apis(self.context, self.name or "astrbot_plugin_better_qq_chat")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            uninstall_group_identity_tools(self)
         except Exception:  # noqa: BLE001
             pass
 

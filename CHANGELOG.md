@@ -1,3 +1,19 @@
+## 0.7.1 (2026-12-28)
+
+整合 AstrNa 的「提供群身份查询工具」功能到套件（并将 AstrNa 侧对应开关关闭，避免重复注册）。
+
+### 新增功能（`core/group_identity.py`）
+- 提供 4 个按需查询当前群成员信息的工具（统一采用套件 `qq_` 命名风格）：
+  - `qq_group_member_identity`：查询某个成员的群身份（群主/管理员/成员）、群等级、专属头衔、群名片与账号昵称；`target` 支持 QQ 号、`@` 文本、群昵称或账号昵称（留空查本轮发言人），支持精确/模糊匹配与重名候选返回。
+  - `qq_group_admin_list`：查询当前群的群主与管理员名单（`scope` 可选 `all` / `owner` / `admin`）。
+  - `qq_group_member_birthday`：查询某成员生日月日（**只含月和日，不含年份**，保护隐私）。
+  - `qq_group_upcoming_birthdays`：查询未来 N 天过生日的群友（`days` 默认 7，范围 1~366，并发上限 5）。
+- 仅支持当前群会话（aiocqhttp / OneBot v11），不做跨群查询；昵称内容做控制字符清洗，昵称解析支持 `@` 引用提取 QQ 号。
+- 新增配置开关（均默认开启，已同步加入 WebUI「群资料与卡片」分组与原生配置 `condition` 显隐）：
+  - `group_identity_tools_enabled`：身份/头衔/等级与群主管理员查询工具开关；
+  - `group_birthday_tools_enabled`：生日查询工具子开关（关闭时仍保留身份查询，仅不注册两个生日工具）。
+- 工具在插件 `initialize()` 按开关注册，在 `terminate()` 完整注销，热重载无残留。
+
 ## 0.7.0 (2026-12-28)
 
 整理插件配置界面，并按 AstrBot 4.30 新版标准新增官方插件 WebUI「套件配置与状态中心」（`plugin_page` 视图）。

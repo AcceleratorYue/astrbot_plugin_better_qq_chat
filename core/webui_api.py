@@ -186,6 +186,8 @@ SECTIONS: list[dict[str, Any]] = [
             _f("group_info_tool_enabled", "启用工具 qq_group_info", "只读查询群资料、群公告、精华消息、群荣誉与禁言名单。"),
             _f("group_files_tool_enabled", "启用工具 qq_group_files", "只读查询群文件列表与下载直链。"),
             _f("account_lists_tool_enabled", "启用工具 qq_account_lists", "查询好友/已加群列表（强制校验 owner_qq_list 主人权限）。"),
+            _f("group_identity_tools_enabled", "群身份与头衔查询工具", "整合自 AstrNa：注册按需查询成员群身份/群等级/专属头衔与群主管理员名单的工具（qq_group_member_identity / qq_group_admin_list，只查当前群）。"),
+            _f("group_birthday_tools_enabled", "群友生日查询工具", "同时注册生日查询工具（qq_group_member_birthday 查单人、qq_group_upcoming_birthdays 查未来 N 天生日；只含月日不含年份）。", condition={"group_identity_tools_enabled": True}),
         ],
     },
     {

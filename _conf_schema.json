@@ -682,6 +682,21 @@
     "default": true,
     "hint": "查询好友/已加群列表（强制校验 owner_qq_list 主人权限）。"
   },
+  "group_identity_tools_enabled": {
+    "type": "bool",
+    "description": "启用群身份与生日按需查询工具",
+    "hint": "提供按需查询当前群成员身份、头衔、等级、群主管理员与生日的工具（整合自 AstrNa「提供群身份查询工具」，只查当前群、生日仅月日）。",
+    "default": true
+  },
+  "group_birthday_tools_enabled": {
+    "type": "bool",
+    "description": "启用群友生日查询工具",
+    "hint": "开启后同时提供单人查询（qq_group_member_birthday）与未来生日查询（qq_group_upcoming_birthdays）；关闭则只提供身份/等级/头衔与群主管理员查询。",
+    "default": true,
+    "condition": {
+      "group_identity_tools_enabled": true
+    }
+  },
   "habitat_presence_sync_enabled": {
     "type": "bool",
     "description": "联动 inner_habitat 状态自动切换 QQ 在线状态",
