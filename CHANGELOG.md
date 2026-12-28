@@ -1,3 +1,8 @@
+## 0.7.4 (2026-12-28) — 回复契约下不重复叠加主动提示
+
+- 当门控 Planner 已注入触发目标与上下文（`reply_context_injected=True` 或 `reply_turn_mode` 为门控放行模式）时，`active_reply_hint` 不再额外往 `system_prompt` 追加 `ACTIVE_REPLY_HINT` 通用主动提示，消除两套主动提示打架。
+- 戳一戳（`poke_wake_hint`）与普通主动回复提示逻辑保持兼容。
+
 ## 0.7.3 (2026-12-28)
 
 文档与开源打包清理（无功能性变更）：

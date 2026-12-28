@@ -5,7 +5,7 @@
 </p>
 
 > 面向 **AstrBot 4.30.4+** 的一体化 **QQ 交互与信息套件**（平台：`aiocqhttp` / OneBot v11，NapCat 等协议端）  
-> 版本 **`v0.7.3`** · 作者 [AcceleratorYue](https://github.com/AcceleratorYue) · MIT License  
+> 版本 **`v0.7.4`** · 作者 [AcceleratorYue](https://github.com/AcceleratorYue) · MIT License  
 > 仓库：<https://github.com/AcceleratorYue/astrbot_plugin_better_qq_chat> · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
 集 QQ 表情理解、戳一戳/贴表情/撤回/点赞/头像/转发、**合并转发阅读**、**群资料与成员资料卡查询**、**分享卡片解析**、**文件仓库**、**文本文件与 OCR 阅读**、**在线状态联动**于一体；并内置默认全部关闭的高权限群管能力。自带符合 AstrBot 4.30 新版标准的图形化 WebUI「套件配置与状态中心」，并对其他插件开放 4 个官方服务。

@@ -164,7 +164,7 @@ class _PokeResponderBridge:
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.7.3"
+VERSION = "0.7.4"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 SEND_FAILURE_MAX_TURNS = 3
@@ -979,6 +979,9 @@ class BetterQQChatPlugin(Star):
         active_reply = False
         try:
             active_reply = bool(event.get_extra("active_reply_triggered", False))
+            # 统一回复契约：Planner 已在 req.prompt 写好完整的触发意图与目标上下文时，不再向 system_prompt 叠加第二份通用主动提示
+            if event.get_extra("reply_context_injected", False) or str(event.get_extra("reply_turn_mode", "") or "") in ("proactive_allowed", "followup_allowed"):
+                active_reply = False
         except Exception:
             pass
         wake_allowed = wake and self._bool("poke_wake_hint_enabled", True)
