@@ -548,7 +548,7 @@
   "avatar_vision_provider_id": {
     "description": "头像识图使用的 Provider",
     "type": "string",
-    "default": "gemini_relay_source/cc-gemini-3.7-flash",
+    "default": "",
     "hint": "留空则不调用额外视觉模型描述头像；填写专用视觉 Provider ID 可识图（注意：识图会产生视觉模型 API 调用）。",
     "_special": "select_provider",
     "condition": {

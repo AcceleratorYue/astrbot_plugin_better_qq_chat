@@ -357,7 +357,7 @@ class ForwardPackAndForwardReaderTests(unittest.IsolatedAsyncioTestCase):
     def test_metadata_version_and_compat(self) -> None:
         import yaml
         meta = yaml.safe_load((ROOT / "metadata.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(meta["version"], "0.7.2")
+        self.assertEqual(meta["version"], "0.7.3")
         self.assertEqual(meta["astrbot_version"], ">=4.30.4,<5")
         self.assertEqual(meta["author"], "AcceleratorYue")
 
