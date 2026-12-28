@@ -158,6 +158,7 @@ SECTIONS: list[dict[str, Any]] = [
             _f("like_tool_enabled", "启用名片点赞工具", "注册 qq_like / qq_like_info 点赞与查赞工具。"),
             _f("like_max_times", "单次名片点赞上限", "单次调用最多连续点几个赞。", condition={"like_tool_enabled": True}, advanced=True),
             _f("like_cooldown_seconds", "同目标点赞冷却（秒）", "对同一 QQ 名片点赞的最小间隔（默认 3600 秒）。", condition={"like_tool_enabled": True}, advanced=True),
+            _f("profile_card_tool_enabled", "启用工具 qq_profile_card（资料卡）", "按需查询指定好友、群友或私聊对面的 QQ 资料卡（签名/等级/性别/生日月日等，严格过滤手机号/邮箱/UID等敏感字段，不返回出生年份）。"),
             _f("avatar_tool_enabled", "启用工具 qq_avatar", "获取 QQ 高清头像，可选调用视觉模型描述画面并缓存。"),
             _f("avatar_vision_provider_id", "头像识图 Provider ID", "留空则不调用额外视觉模型描述头像；填写专用视觉 Provider ID 可识图（注意：识图会产生视觉模型 API 调用）。", condition={"avatar_tool_enabled": True}),
             _f("avatar_vision_timeout", "头像识图超时（秒）", "视觉 Provider 识别头像的最长等待时间。", condition={"avatar_tool_enabled": True}, advanced=True),

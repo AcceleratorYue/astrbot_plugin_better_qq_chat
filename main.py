@@ -160,7 +160,7 @@ class _PokeResponderBridge:
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 SEND_FAILURE_MAX_TURNS = 3
@@ -227,6 +227,7 @@ class BetterQQChatPlugin(Star):
         self._v05 = V05Controller(self)
         self._v06 = AttachmentIntegration(self)
         self._group_identity_tool_names: list[str] = []
+        self._profile_card_tool_names: list[str] = []
         logger.info(
             "%s v%s 已加载 | 群跟戳概率 %.2f | 被戳反戳 %s | 表情跟贴 %s",
             LOG,
@@ -275,6 +276,10 @@ class BetterQQChatPlugin(Star):
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s 注册群身份查询工具失败（不影响核心功能）: %s", LOG, exc)
         try:
+            self._profile_card_tool_names = install_profile_card_tool(self)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("%s 注册资料卡工具失败（不影响核心功能）: %s", LOG, exc)
+        try:
             register_web_apis(self.context, self)
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s 注册新版插件 WebUI API 失败（不影响核心功能）: %s", LOG, exc)
@@ -297,6 +302,10 @@ class BetterQQChatPlugin(Star):
             pass
         try:
             uninstall_group_identity_tools(self)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            uninstall_profile_card_tool(self)
         except Exception:  # noqa: BLE001
             pass
 

@@ -87,7 +87,7 @@ class MetadataAndSchemaTests(unittest.TestCase):
 
     def test_schema_sections_cover_every_key_once_and_conditions_valid(self) -> None:
         schema = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8-sig"))
-        self.assertEqual(len(schema), 155)
+        self.assertEqual(len(schema), 156)
         all_sec_keys = []
         for sec in SECTIONS:
             for f in sec["fields"]:

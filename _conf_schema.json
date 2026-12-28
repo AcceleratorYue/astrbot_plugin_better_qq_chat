@@ -533,6 +533,12 @@
     },
     "collapsed": true
   },
+  "profile_card_tool_enabled": {
+    "type": "bool",
+    "description": "启用工具 qq_profile_card（QQ 资料卡查询）",
+    "hint": "支持查指定好友、群友、陌生人或私聊对面的资料卡（昵称/备注/签名/QQ等级/生日月日等，过滤手机号/邮箱/UID等敏感字段；不返回生日年份）。",
+    "default": true
+  },
   "avatar_tool_enabled": {
     "description": "启用 qq_avatar 工具",
     "type": "bool",

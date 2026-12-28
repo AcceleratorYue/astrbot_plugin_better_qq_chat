@@ -1,3 +1,5 @@
+- 资料卡与身份查询：`qq_profile_card`（查指定好友、群友、陌生人或私聊对面的 QQ 资料卡：签名/等级/性别/生日月日等，过滤敏感字段），以及群成员身份/头衔/生日工具 `qq_group_member_identity` / `qq_group_admin_list` / `qq_group_member_birthday` / `qq_group_upcoming_birthdays`。
+
 - 群资料与成员查询：`qq_group_info` / `qq_group_files` / `qq_account_lists`，以及按需查询成员身份/头衔/等级/生日工具 `qq_group_member_identity` / `qq_group_admin_list` / `qq_group_member_birthday` / `qq_group_upcoming_birthdays`（整合自 AstrNa）。
 
 > **v0.7.0 WebUI**：支持 AstrBot 4.30+ 新版插件页面「套件配置与状态中心」（在 WebUI 插件管理列表中点击本插件的页面入口即可打开），按 11 个模块分组管理配置、查看服务与工具实时状态；原生配置项也补充了条件显隐与高级折叠。
