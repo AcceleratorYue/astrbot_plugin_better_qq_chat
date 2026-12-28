@@ -77,6 +77,10 @@ from .core.onebot import (
     resolve_message,
     resolve_user,
 )
+from .core.profile_card import (
+    install_profile_card_tool,
+    uninstall_profile_card_tool,
+)
 from .core.reaction import emoji_id, emoji_label
 from .core.recall import can_recall_quoted
 from .core.rules import (

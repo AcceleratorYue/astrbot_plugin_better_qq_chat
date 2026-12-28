@@ -15,6 +15,9 @@ if str(ROOT) not in sys.path:
 from astrbot.api.message_components import At, Reply  # noqa: E402
 
 import core.profile_card as pc  # noqa: E402
+if str(ROOT.parent) not in sys.path:
+    sys.path.insert(0, str(ROOT.parent))
+from astrbot_plugin_better_qq_chat import main as plugin_main  # noqa: E402
 
 RICH_RAW = {
     "user_id": 555666,
@@ -140,6 +143,10 @@ class ProfileCardTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(r2["ok"])
         self.assertEqual(r2["error"], "ambiguous_user")
         self.assertGreaterEqual(len(r2["candidates"]), 2)
+
+    def test_main_entry_imports_install_functions(self) -> None:
+        self.assertTrue(callable(getattr(plugin_main, "install_profile_card_tool", None)))
+        self.assertTrue(callable(getattr(plugin_main, "uninstall_profile_card_tool", None)))
 
     async def test_platform_guard_and_tool_registration_lifecycle(self) -> None:
         ev_bad = make_event(platform="webchat", group_id=None)
