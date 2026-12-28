@@ -73,14 +73,7 @@ from .core.onebot import (
     resolve_message,
     resolve_user,
 )
-from .core.reaction import EMOJI_NAMES, emoji_id, emoji_label
-from .core.sender import (
-    classify_send_error,
-    join_previews,
-    message_plain,
-    normalize_text,
-    snippet as _snippet_fn,
-)
+from .core.reaction import emoji_id, emoji_label
 from .core.recall import can_recall_quoted
 from .core.rules import (
     Cooldown,
@@ -91,9 +84,18 @@ from .core.rules import (
     should_follow,
     split_set,
 )
-
+from .core.sender import (
+    classify_send_error,
+    join_previews,
+    message_plain,
+    normalize_text,
+)
+from .core.sender import (
+    snippet as _snippet_fn,
+)
 from .core.v05_module import V05Controller
 from .core.v06_attachments import AttachmentIntegration
+from .core.webui_api import register_web_apis, unregister_web_apis
 
 POKE_LLM_PLUGIN_ID = "木有知/astrbot_plugin_poke_to_llm"
 POKE_LLM_SERVICE_ID = "poke-responder"
@@ -154,7 +156,7 @@ class _PokeResponderBridge:
 
 PLUGIN_NAME = "astrbot_plugin_better_qq_chat"
 DISPLAY_NAME = "更好的QQ聊天交互"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 LOG = f"[{PLUGIN_NAME}]"
 SEND_FAILURE_TTL = 900
 SEND_FAILURE_MAX_TURNS = 3
@@ -263,6 +265,10 @@ class BetterQQChatPlugin(Star):
         attach_component(self.context, self._poke_bridge)
         await self._v05.start()
         await self._v06.start()
+        try:
+            register_web_apis(self.context, self)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("%s 注册新版插件 WebUI API 失败（不影响核心功能）: %s", LOG, exc)
 
     async def terminate(self) -> None:
         """清理动态注册的 LLM 工具与后台状态任务，避免重载残留（子任务取消异常绝不外泄阻断卸载）。"""
@@ -276,6 +282,10 @@ class BetterQQChatPlugin(Star):
                 await v06.stop()
         except BaseException as exc:  # noqa: BLE001
             logger.debug("%s terminate 清理 v0.6 资源异常（忽略）: %r", LOG, exc)
+        try:
+            unregister_web_apis(self.context, self.name or "astrbot_plugin_better_qq_chat")
+        except Exception:  # noqa: BLE001
+            pass
 
     # ------------------------------------------------------------------ #
     # LLM 工具（工具 docstring 即模型可见契约，修改参数/行为时同步更新 README）
@@ -749,7 +759,7 @@ class BetterQQChatPlugin(Star):
             is_local = bool(current_gid and target_val == current_gid)
             if not is_local and not self._event_is_admin(event):
                 return "转发到其他群需要管理员权限（普通用户仅支持转发到当前群）。"
-            dest_desc = "当前群" if is_local else f"目标群"
+            dest_desc = "当前群" if is_local else "目标群"
         else:
             target_val = target_text or (sender_id if not current_gid else "")
             if not target_val or not target_val.isdecimal():

@@ -1,3 +1,23 @@
+## 0.7.0 (2026-12-28)
+
+整理插件配置界面，并按 AstrBot 4.30 新版标准新增官方插件 WebUI「套件配置与状态中心」（`plugin_page` 视图）。
+
+### 1. 原生配置项界面整理（`_conf_schema.json`）
+- **保持全部 153 个配置键名、类型与默认值不变**，不影响任何现有配置读取。
+- 按功能逻辑重新排列字段顺序（基础与权限 → 合并转发 → 戳一戳 → 表情理解 → 互动护栏 → 群资料卡片 → 状态互动 → 文件仓库 → 文本读取 → OCR → 高权限群管）。
+- 增加 `condition` 条件显隐：未开启父功能时隐藏对应子选项（例如高权限总开关关闭时隐藏全部高权限子项，OCR 自动注入关闭时隐藏细分项）；高级/冷僻参数标记 `collapsed: true` 折叠收纳；为有固定取值的选项补充 `options` 下拉与更清晰的 `hint` 说明。
+
+### 2. 新版标准 WebUI「套件配置与状态中心」
+- **视图声明**：`metadata.yaml` 新增 `views`（`name: suite`、`target: plugin_page`），入口文件 `views/suite/index.html`，满足官方 `ViewSpec` 校验（独立页面不声明聊天交互 `actions`）。
+- **官方桥接通信**：前端通过官方注入的桥接 SDK `window.AstrBotPluginPage`（`ready()` / `apiGet` / `apiPost`）通信，由宿主代签鉴权，无需页面自行处理 Token；样式绑定 `--astrbot-color-*` 主题变量并跟随 `onContext` 自动适配明暗模式。
+- **后端 Web API**：通过 `context.register_web_api` 挂载于插件路由前缀下（`webui/bootstrap`、`webui/status`、`webui/settings`、`webui/reload`）；插件 `terminate()` 主动注销这些路由，热重载不会残留旧实例闭包。
+- **功能特性**：
+  - 左侧 11 个分组导航 + 跨分组关键词搜索；条件联动实时显隐；每组高级参数独立折叠；未保存修改计数与边框高亮；
+  - 运行概览页实时展示 4 个官方插件服务在线状态、LLM 工具与套件工具清单、文件仓库容量/目录、OCR 密钥来源，以及高权限工具开启警示；
+  - **密钥安全**：`ocr_api_key` 永不明文回传，只显示脱敏掩码，支持「输入新 Key 覆盖」或「清空自定义」；
+  - **安全写入**：仅接受 `_conf_schema.json` 白名单键，进行类型转换与 `owner_qq_list` 数字清洗；开启高权限总开关强制二次确认；
+  - **一键重载生效**：通过 AstrBot 4.30.4+ 官方 `context.reload_star()` 延迟异步重载本插件（保证保存响应先返回）。
+
 ## 0.6.0 (2026-12-27)
 
 「QQ 交互与信息套件」第二步整合：并入文件仓库（file_vault）、文本文件读取（text_file_reader）与 DeepSeek OCR（deepseek_ocr），三个独立轻量插件的能力统一收进套件。

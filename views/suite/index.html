@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>better_qq_chat 套件控制台</title>
+  <style>
+    :root {
+      --bg: var(--astrbot-color-background, #f5f7fa);
+      --surface: var(--astrbot-color-surface, #ffffff);
+      --text: var(--astrbot-color-text, #1f2937);
+      --muted: var(--astrbot-color-text-secondary, #6b7280);
+      --border: var(--astrbot-color-border, #e5e7eb);
+      --primary: var(--astrbot-color-primary, #3c96ca);
+      --on-primary: var(--astrbot-color-on-primary, #ffffff);
+      --error: var(--astrbot-color-error, #ef4444);
+      --ok: #16a34a;
+      --warn: #d97706;
+      --card-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 14px rgba(0,0,0,0.04);
+      --input-bg: var(--surface);
+      color-scheme: light;
+    }
+    [data-theme="dark"] {
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --card-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px; line-height: 1.5;
+    }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+    button { cursor: pointer; }
+
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 238px; flex-shrink: 0;
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    }
+    .brand { padding: 18px 18px 12px; border-bottom: 1px solid var(--border); }
+    .brand-title { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+    .ver-badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(60,150,202,0.14); color: var(--primary); font-weight: 600; }
+    .search-box { padding: 12px 14px 8px; }
+    .search-box input {
+      width: 100%; padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--input-bg); color: var(--text); outline: none;
+    }
+    .search-box input:focus { border-color: var(--primary); }
+    .nav { padding: 6px 10px 20px; flex: 1; }
+    .nav-item {
+      display: flex; align-items: center; gap: 9px; width: 100%;
+      padding: 9px 12px; margin: 2px 0; border-radius: 8px; border: none;
+      background: transparent; color: var(--text); text-align: left; font-weight: 500;
+      transition: background 0.12s;
+    }
+    .nav-item:hover { background: rgba(60,150,202,0.08); }
+    .nav-item.active { background: rgba(60,150,202,0.16); color: var(--primary); font-weight: 600; }
+    .nav-item.danger.active { background: rgba(239,68,68,0.14); color: var(--error); }
+    .nav-dot { margin-left: auto; font-size: 11px; min-width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 999px; background: var(--warn); color: #fff; padding: 0 5px; }
+    .nav-dot.danger-dot { background: var(--error); color: #fff; }
+
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .topbar-left p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 8px 15px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-weight: 500; transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); color: var(--on-primary); }
+    .btn-danger { border-color: rgba(239,68,68,0.45); color: var(--error); }
+    .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.08); border-color: var(--error); color: var(--error); }
+
+    .content { padding: 22px 24px 60px; max-width: 1200px; width: 100%; margin: 0 auto; }
+
+    .cards-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      box-shadow: var(--card-shadow);
+    }
+    .kpi-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 23px; font-weight: 700; margin: 8px 0 6px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); word-break: break-all; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
+    .pill-ok { background: rgba(34,197,94,0.14); color: var(--ok); }
+    .pill-off { background: rgba(107,114,128,0.14); color: var(--muted); }
+    .pill-warn { background: rgba(245,158,11,0.16); color: var(--warn); }
+    .pill-err { background: rgba(239,68,68,0.14); color: var(--error); }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px 20px; margin-bottom: 16px; box-shadow: var(--card-shadow);
+    }
+    .panel-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { font-size: 12px; padding: 3px 10px; border-radius: 6px; background: rgba(60,150,202,0.1); color: var(--primary); font-family: ui-monospace, Consolas, monospace; }
+    .chip.static { background: transparent; color: var(--text); border: 1px solid var(--border); font-family: inherit; }
+
+    .banner { border-radius: 10px; padding: 12px 15px; margin-bottom: 16px; font-size: 13px; border: 1px solid transparent; }
+    .banner-warn { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.35); color: var(--warn); }
+    .banner-danger { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); color: var(--error); }
+    .banner-info { background: rgba(60,150,202,0.1); border-color: rgba(60,150,202,0.28); color: var(--primary); }
+
+    .fields-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 13px; }
+    .field-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+      padding: 14px 16px; box-shadow: var(--card-shadow);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .field-card.changed { border-color: var(--warn); box-shadow: 0 0 0 1px rgba(217,119,6,0.2); }
+    .field-card.full { grid-column: 1 / -1; }
+    .field-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .field-label { font-weight: 600; font-size: 13.5px; }
+    .field-key { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-weight: 400; margin-top: 1px; }
+    .field-hint { font-size: 12px; color: var(--muted); line-height: 1.55; }
+    .field-input { margin-top: auto; }
+    .field-input input[type="text"], .field-input input[type="number"], .field-input input[type="password"], .field-input select, .field-input textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--input-bg); color: var(--text); outline: none;
+    }
+    .field-input textarea { resize: vertical; min-height: 68px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+    .field-input input:focus, .field-input select:focus, .field-input textarea:focus { border-color: var(--primary); }
+
+    .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background: rgba(120,130,140,0.35); transition: 0.2s; border-radius: 999px; }
+    .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: white; transition: 0.2s; border-radius: 50%; }
+    .switch input:checked + .slider { background: var(--primary); }
+    .switch input:checked + .slider:before { transform: translateX(18px); }
+
+    .adv-toggle {
+      margin: 16px 0 12px; padding: 10px 14px; border-radius: 9px; width: 100%;
+      background: transparent; border: 1px dashed var(--border); color: var(--muted); font-weight: 600; text-align: left;
+    }
+    .adv-toggle:hover { color: var(--primary); border-color: var(--primary); }
+
+    .secret-bar { display: flex; gap: 8px; align-items: center; }
+    .secret-status { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .toast-wrap { position: fixed; top: 18px; right: 20px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { pointer-events: auto; padding: 11px 16px; border-radius: 10px; color: #fff; font-weight: 500; box-shadow: 0 6px 22px rgba(0,0,0,0.18); max-width: 420px; font-size: 13px; animation: slideIn 0.2s ease-out; }
+    .toast.ok { background: #16a34a; }
+    .toast.err { background: #dc2626; }
+    .toast.info { background: #3c96ca; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal-box { background: var(--surface); color: var(--text); border-radius: 14px; padding: 22px 24px; max-width: 480px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+    .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+    .modal-body { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin-bottom: 20px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    [hidden] { display: none !important; }
+
+    .empty-tip { text-align: center; color: var(--muted); padding: 40px 20px; }
+    .loading-tip { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 14px; }
+
+    @media (max-width: 860px) {
+      .app { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: relative; }
+      .nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
+      .nav-item { width: auto; flex: 0 0 auto; }
+      .nav-dot { margin-left: 4px; }
+      .content { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toast-wrap" id="toasts"></div>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">💬 better_qq_chat</div>
+        <div class="brand-sub"><span class="ver-badge" id="ver-badge">v—</span> <span>套件配置与运行控制台</span></div>
+      </div>
+      <div class="search-box">
+        <input id="search-input" type="text" placeholder="🔍 搜索配置名或关键词…" autocomplete="off" />
+      </div>
+      <nav class="nav" id="nav-list"></nav>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="page-title">运行概览</h1>
+          <p id="page-subtitle">加载中…</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn" id="btn-status-refresh" type="button">刷新状态</button>
+          <button class="btn" id="btn-discard" type="button" disabled>放弃更改</button>
+          <button class="btn btn-primary" id="btn-save" type="button" disabled>保存配置</button>
+          <button class="btn btn-danger" id="btn-save-reload" type="button" disabled title="保存配置后立即重载本插件使全部后台引擎同步最新设置">保存并重载生效</button>
+        </div>
+      </header>
+
+      <main class="content" id="content">
+        <div class="loading-tip" id="loading-tip">正在连接 AstrBot 桥接服务…</div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="modal" hidden>
+    <div class="modal-box">
+      <div class="modal-title" id="modal-title">确认操作</div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-actions">
+        <button class="btn" id="modal-cancel" type="button">取消</button>
+        <button class="btn btn-primary" id="modal-confirm" type="button">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/api/plugin/page/bridge-sdk.js"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    var bridge = window.AstrBotPluginView || window.AstrBotPluginPage;
+    var state = {
+      data: null,
+      status: null,
+      form: {},          // current edited values by key
+      savedForm: {},     // snapshot after last load/save for dirty comparison
+      clearApiKey: false,
+      activeSection: "overview",
+      search: "",
+      advOpen: {},
+      saving: false
+    };
+
+    var OPTION_LABELS = {
+      coexist: "coexist（与其他插件共存）",
+      only_if_no_llm_poke: "only_if_no_llm_poke（有其它戳戳插件时礼让）",
+      original: "original（戳原被戳的人）",
+      sender: "sender（戳发起戳的人）",
+      inline_prompt: "inline_prompt（原位替换进文本）",
+      append: "append（正文后附表情说明）",
+      text_recognition: "text_recognition（纯文字识别）",
+      rich_layout_recognition: "rich_layout_recognition（保留版面结构）"
+    };
+
+    function $(id) { return document.getElementById(id); }
+
+    function toast(msg, kind) {
+      var el = document.createElement("div");
+      el.className = "toast " + (kind || "info");
+      el.textContent = msg;
+      $("toasts").appendChild(el);
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 4200);
+    }
+
+    function showConfirm(title, body, confirmText, danger) {
+      return new Promise(function (resolve) {
+        $("modal-title").textContent = title;
+        $("modal-body").textContent = body;
+        var btn = $("modal-confirm");
+        btn.textContent = confirmText || "确认";
+        btn.className = danger ? "btn btn-danger" : "btn btn-primary";
+        $("modal").hidden = false;
+        function cleanup(ans) {
+          $("modal").hidden = true;
+          btn.removeEventListener("click", onOk);
+          $("modal-cancel").removeEventListener("click", onNo);
+          resolve(ans);
+        }
+        function onOk() { cleanup(true); }
+        function onNo() { cleanup(false); }
+        btn.addEventListener("click", onOk);
+        $("modal-cancel").addEventListener("click", onNo);
+      });
+    }
+
+    function apiGet(endpoint, params) {
+      return bridge.apiGet(endpoint, params || {});
+    }
+    function apiPost(endpoint, body) {
+      return bridge.apiPost(endpoint, body || {});
+    }
+
+    function eq(a, b) {
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+
+    function dirtyKeys() {
+      if (!state.data) return [];
+      var secrets = state.data.secrets || {};
+      var keys = [];
+      Object.keys(state.form).forEach(function (k) {
+        if (secrets[k]) return; // secret fields tracked via input value & clearApiKey separately
+        if (!eq(state.form[k], state.savedForm[k])) keys.push(k);
+      });
+      return keys;
+    }
+
+    function fieldByKey(key) {
+      if (!state.data) return null;
+      for (var i = 0; i < state.data.sections.length; i++) {
+        var fs = state.data.sections[i].fields || [];
+        for (var j = 0; j < fs.length; j++) {
+          if (fs[j].key === key) return fs[j];
+        }
+      }
+      return null;
+    }
+
+    function evalCondition(cond) {
+      if (!cond || typeof cond !== "object") return true;
+      return Object.keys(cond).every(function (k) {
+        var want = cond[k];
+        var cur = state.form[k];
+        return cur === want || String(cur) === String(want);
+      });
+    }
+
+    function fmtBytes(n) {
+      var v = Number(n);
+      if (!Number.isFinite(v)) return "—";
+      if (v >= 1073741824) return (v / 1073741824).toFixed(2) + " GB";
+      if (v >= 1048576) return (v / 1048576).toFixed(1) + " MB";
+      return (v / 1024).toFixed(1) + " KB";
+    }
+
+    function renderNav() {
+      if (!state.data) return;
+      var nav = $("nav-list");
+      nav.innerHTML = "";
+      state.data.sections.forEach(function (sec) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "nav-item" + (state.activeSection === sec.id && !state.search ? " active" : "") + (sec.danger ? " danger" : "");
+        var ic = document.createElement("span");
+        ic.textContent = sec.icon;
+        var lbl = document.createElement("span");
+        lbl.textContent = sec.title;
+        btn.appendChild(ic);
+        btn.appendChild(lbl);
+
+        // count dirty keys belonging to this section
+        var secDirty = 0;
+        (sec.fields || []).forEach(function (f) {
+          if (dirtyKeys().indexOf(f.key) >= 0) secDirty++;
+        });
+        if (sec.danger) {
+          var ds = (sec.fields || []).filter(function (f) { return state.form[f.key] === true; }).length;
+          if (ds > 0 && state.activeSection !== sec.id) {
+            var dot2 = document.createElement("span");
+            dot2.className = "nav-dot danger-dot";
+            dot2.textContent = ds;
+            dot2.title = "当前有 " + ds + " 个高权限开关已开启";
+            btn.appendChild(dot2);
+          }
+        }
+        if (secDirty > 0) {
+          var dot = document.createElement("span");
+          dot.className = "nav-dot";
+          dot.textContent = secDirty;
+          btn.appendChild(dot);
+        }
+
+        btn.addEventListener("click", function () {
+          state.search = "";
+          $("search-input").value = "";
+          state.activeSection = sec.id;
+          renderAll();
+        });
+        nav.appendChild(btn);
+      });
+    }
+
+    function renderHeader() {
+      if (!state.data) return;
+      $("ver-badge").textContent = "v" + (state.data.version || "");
+      var dirty = dirtyKeys();
+      var hasDirty = dirty.length > 0 || state.clearApiKey;
+      $("btn-save").disabled = !hasDirty || state.saving;
+      $("btn-save-reload").disabled = !hasDirty || state.saving;
+      $("btn-discard").disabled = !hasDirty || state.saving;
+      $("btn-save").textContent = hasDirty ? ("保存配置 (" + (dirty.length + (state.clearApiKey ? 1 : 0)) + ")") : "保存配置";
+
+      if (state.search) {
+        $("page-title").textContent = "搜索结果";
+        $("page-subtitle").textContent = "关键词「" + state.search + "」匹配的跨分组配置项";
+      } else {
+        var sec = state.data.sections.find(function (s) { return s.id === state.activeSection; });
+        $("page-title").textContent = sec ? (sec.icon + " " + sec.title) : "配置";
+        $("page-subtitle").textContent = sec ? sec.subtitle : "";
+      }
+    }
+
+    function buildHeadOnly(f, card) {
+      var head = document.createElement("div");
+      head.className = "field-head";
+      var left = document.createElement("div");
+      var label = document.createElement("div");
+      label.className = "field-label";
+      label.textContent = f.label;
+      var keyLine = document.createElement("div");
+      keyLine.className = "field-key";
+      keyLine.textContent = f.key + " · " + f.type + (f.advanced ? " · 高级" : "");
+      left.appendChild(label);
+      left.appendChild(keyLine);
+      head.appendChild(left);
+
+      if (f.type === "bool") {
+        var sw = document.createElement("label");
+        sw.className = "switch";
+        var inp = document.createElement("input");
+        inp.type = "checkbox";
+        inp.checked = !!state.form[f.key];
+        inp.addEventListener("change", async function () {
+          var next = inp.checked;
+          if (next && f.key === "admin_ops_master_enabled" && !state.savedForm.admin_ops_master_enabled) {
+            var ok = await showConfirm(
+              "确认开启高权限群管？",
+              "开启总开关后，配合子开关会把群管理、公告、资料修改等工具注册进 LLM 工具栏。虽然每次执行仍需 confirm=true 和身份校验，但请确认你了解风险。",
+              "我已了解，开启",
+              true
+            );
+            if (!ok) { inp.checked = false; return; }
+          }
+          state.form[f.key] = next;
+          refreshAfterChange();
+        });
+        var sl = document.createElement("span");
+        sl.className = "slider";
+        sw.appendChild(inp);
+        sw.appendChild(sl);
+        head.appendChild(sw);
+      }
+      return head;
+    }
+
+    function makeFieldCardClean(f) {
+      var card = document.createElement("div");
+      var isDirty = !f.sensitive && !eq(state.form[f.key], state.savedForm[f.key]);
+      var wide = f.type === "text" || f.sensitive || f.type === "list" || (f.default && String(f.default).length > 80);
+      card.className = "field-card" + (isDirty ? " changed" : "") + (wide ? " full" : "");
+      card.setAttribute("data-key", f.key);
+      card.appendChild(buildHeadOnly(f, card));
+
+      if (f.hint) {
+        var hint = document.createElement("div");
+        hint.className = "field-hint";
+        hint.textContent = f.hint;
+        card.appendChild(hint);
+      }
+
+      var inputWrap = document.createElement("div");
+      inputWrap.className = "field-input";
+      if (f.type !== "bool") {
+        if (f.sensitive) {
+          var bar = document.createElement("div");
+          bar.className = "secret-bar";
+          var pw = document.createElement("input");
+          pw.type = "password";
+          pw.autocomplete = "new-password";
+          pw.value = state.form[f.key] || "";
+          var secInfo = state.data.secrets[f.key] || {};
+          pw.placeholder = secInfo.configured ? ("已配置 " + (secInfo.masked || "") + "（输入新 Key 覆盖）") : "留空自动继承 AstrBot DeepSeek 密钥";
+          pw.addEventListener("input", function () { state.form[f.key] = pw.value; refreshDirtyOnly(); });
+          var clr = document.createElement("button");
+          clr.type = "button";
+          clr.className = "btn" + (state.clearApiKey ? " btn-danger" : "");
+          clr.textContent = state.clearApiKey ? "撤销清空" : "清空自定义";
+          clr.style.whiteSpace = "nowrap";
+          clr.addEventListener("click", function () {
+            state.clearApiKey = !state.clearApiKey;
+            if (state.clearApiKey) { state.form[f.key] = ""; pw.value = ""; }
+            renderAll();
+          });
+          bar.appendChild(pw);
+          bar.appendChild(clr);
+          inputWrap.appendChild(bar);
+          var st = document.createElement("div");
+          st.className = "secret-status";
+          st.textContent = state.clearApiKey
+            ? "保存后将清空自定义 Key（回落到 AstrBot 内置密钥）"
+            : (secInfo.configured ? "当前自定义密钥已配置（安全脱敏不回传明文）" : "未设置自定义密钥：" + (state.data.ocr_key_source === "inherited" ? "当前正继承 AstrBot 内置 DeepSeek 密钥" : "当前无可用密钥"));
+          inputWrap.appendChild(st);
+        } else if (f.options && f.options.length) {
+          var sel = document.createElement("select");
+          f.options.forEach(function (opt) {
+            var o = document.createElement("option");
+            o.value = opt;
+            o.textContent = OPTION_LABELS[opt] || opt;
+            sel.appendChild(o);
+          });
+          sel.value = String(state.form[f.key] != null ? state.form[f.key] : f.default);
+          sel.addEventListener("change", function () { state.form[f.key] = sel.value; refreshAfterChange(); });
+          inputWrap.appendChild(sel);
+        } else if (f.type === "int" || f.type === "float") {
+          var numInp = document.createElement("input");
+          numInp.type = "number";
+          if (f.type === "float") numInp.step = "0.1";
+          numInp.value = state.form[f.key] != null ? String(state.form[f.key]) : "";
+          numInp.addEventListener("input", function () {
+            var v = numInp.value;
+            if (v === "" || v === "-") { state.form[f.key] = v; }
+            else { state.form[f.key] = f.type === "int" ? parseInt(v, 10) : parseFloat(v); }
+            refreshDirtyOnly();
+          });
+          inputWrap.appendChild(numInp);
+        } else if (f.type === "list") {
+          var ta = document.createElement("textarea");
+          var v0 = state.form[f.key];
+          ta.value = Array.isArray(v0) ? v0.join("\n") : String(v0 || "");
+          ta.placeholder = "每行一项（或用逗号分隔）";
+          ta.addEventListener("input", function () {
+            state.form[f.key] = ta.value.split(/[\n,，]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+            refreshDirtyOnly();
+          });
+          inputWrap.appendChild(ta);
+        } else if (f.type === "text" || (f.default && String(f.default).length > 80)) {
+          var ta2 = document.createElement("textarea");
+          ta2.value = state.form[f.key] != null ? String(state.form[f.key]) : "";
+          ta2.addEventListener("input", function () { state.form[f.key] = ta2.value; refreshDirtyOnly(); });
+          inputWrap.appendChild(ta2);
+        } else {
+          var txt = document.createElement("input");
+          txt.type = "text";
+          txt.value = state.form[f.key] != null ? String(state.form[f.key]) : "";
+          txt.addEventListener("input", function () { state.form[f.key] = txt.value; refreshDirtyOnly(); });
+          inputWrap.appendChild(txt);
+        }
+        card.appendChild(inputWrap);
+      }
+      return card;
+    }
+
+    function renderOverview(container) {
+      var st = state.status || {};
+      var svcs = st.services || [];
+      var okSvc = svcs.filter(function (s) { return s.ok; }).length;
+      var t = st.tools || {};
+      var v = st.vault || {};
+      var o = st.ocr || {};
+
+      if (t.admin_master_enabled) {
+        var b = document.createElement("div");
+        b.className = "banner banner-danger";
+        b.textContent = "⚠️ 注意：高权限群管总开关当前处于【开启】状态，已有 " + (t.admin_enabled_count || 0) + " 个子工具启用并进入模型工具栏。建议不用时回到「⚠️ 高权限群管」页关闭。";
+        container.appendChild(b);
+      }
+
+      var grid = document.createElement("div");
+      grid.className = "cards-4";
+
+      // 1) Services card
+      var c1 = document.createElement("div");
+      c1.className = "kpi";
+      c1.innerHTML = '<div class="kpi-head"><span>官方插件服务</span><span class="pill ' + (okSvc === 4 ? 'pill-ok' : 'pill-warn') + '">' + okSvc + '/4 在线</span></div>';
+      var svcList = document.createElement("div");
+      svcList.style.fontSize = "12px";
+      svcs.forEach(function (s) {
+        var row = document.createElement("div");
+        row.style.margin = "3px 0";
+        row.textContent = (s.ok ? "✅ " : "❌ ") + s.label + "（" + s.id + "）";
+        svcList.appendChild(row);
+      });
+      c1.appendChild(svcList);
+      grid.appendChild(c1);
+
+      // 2) Tools card
+      var c2 = document.createElement("div");
+      c2.className = "kpi";
+      var dynCount = (t.dynamic_tools || []).length;
+      c2.innerHTML = '<div class="kpi-head"><span>LLM 工具</span><span class="pill pill-ok">无重复</span></div>' +
+        '<div class="kpi-val">' + (t.total || 0) + ' <small style="font-size:13px;font-weight:500;color:var(--muted)">全系统工具</small></div>' +
+        '<div class="kpi-sub">套件 qq_* 工具 ' + ((t.suite_tools || []).length) + ' 个 · 动态注册 ' + dynCount + ' 个 · 高权限注册 ' + (t.admin_enabled_count || 0) + ' 个</div>';
+      grid.appendChild(c2);
+
+      // 3) Vault card
+      var c3 = document.createElement("div");
+      c3.className = "kpi";
+      var vf = v.files != null ? (v.files + " 个文件") : "—";
+      c3.innerHTML = '<div class="kpi-head"><span>文件仓库</span><span class="pill pill-ok">运行中</span></div>' +
+        '<div class="kpi-val" style="font-size:20px">' + vf + ' <small style="font-size:13px;font-weight:500;color:var(--muted)">' + (v.bytes != null ? fmtBytes(v.bytes) : "") + '</small></div>' +
+        '<div class="kpi-sub">目录：' + (v.root || "—") + '</div>';
+      grid.appendChild(c3);
+
+      // 4) OCR card
+      var c4 = document.createElement("div");
+      c4.className = "kpi";
+      var keyLabel = o.key_source === "explicit" ? "自定义 Key" : (o.key_source === "inherited" ? "继承内置 Key" : "未配置 Key");
+      var keyPill = o.key_source === "none" ? "pill-warn" : "pill-ok";
+      c4.innerHTML = '<div class="kpi-head"><span>DeepSeek OCR</span><span class="pill ' + (o.enabled ? keyPill : "pill-off") + '">' + (o.enabled ? keyLabel : "已停用") + '</span></div>' +
+        '<div class="kpi-val" style="font-size:18px">自动注入：' + (o.auto_inject ? "开启" : "关闭") + '</div>' +
+        '<div class="kpi-sub">模式：' + (o.purpose || "") + ' · /ocr 命令：' + (o.command_enabled ? "开" : "关") + '</div>';
+      grid.appendChild(c4);
+      container.appendChild(grid);
+
+      // Suite tools chips panel
+      var p1 = document.createElement("div");
+      p1.className = "panel";
+      var h1 = document.createElement("div");
+      h1.className = "panel-title";
+      h1.textContent = "当前生效的套件 QQ 工具（点击左侧分组可调整开关）";
+      p1.appendChild(h1);
+      var chips = document.createElement("div");
+      chips.className = "chips";
+      (t.suite_tools || []).forEach(function (name) {
+        var sp = document.createElement("span");
+        sp.className = "chip";
+        sp.textContent = name;
+        chips.appendChild(sp);
+      });
+      p1.appendChild(chips);
+      container.appendChild(p1);
+
+      // Commands & tips panel
+      var p2 = document.createElement("div");
+      p2.className = "panel";
+      p2.innerHTML = '<div class="panel-title">💡 常用指令与使用提示</div>' +
+        '<div class="chips" style="margin-bottom:12px">' +
+          '<span class="chip static">/查看转发（别名 /看转发）· 纯文字读合并转发</span>' +
+          '<span class="chip static">/ocr（别名 /读图、/识别图片）· 手动识别图片/文档</span>' +
+        '</div>' +
+        '<div style="color:var(--muted);font-size:13px;line-height:1.75">' +
+          '• <b>保存配置</b>：立即写入 <code>data/config/astrbot_plugin_better_qq_chat_config.json</code>。布尔/数字/提示词类配置在下次触发时即可被读取。<br/>' +
+          '• <b>保存并重载生效</b>：保存后通过 AstrBot 官方 <code>context.reload_star</code> 自动热重载本插件（约 1~3 秒），确保文件仓库根目录、动态工具列表、状态联动任务全部刷新。<br/>' +
+          '• 本页面遵循 AstrBot 4.30 新版 <code>plugin_page</code> 视图与桥接 SDK 标准，随 WebUI 明暗主题自动适配。' +
+        '</div>';
+      container.appendChild(p2);
+    }
+
+    function renderFields(container) {
+      var search = state.search.trim().toLowerCase();
+      var sections = state.data.sections.filter(function (s) { return s.fields && s.fields.length; });
+
+      var anyShown = false;
+      sections.forEach(function (sec) {
+        if (!search && sec.id !== state.activeSection) return;
+
+        var normal = [];
+        var adv = [];
+        sec.fields.forEach(function (f) {
+          if (search) {
+            var hay = (f.key + " " + f.label + " " + (f.hint || "")).toLowerCase();
+            if (hay.indexOf(search) < 0) return;
+            normal.push(f); // show all matches directly without collapsing in search mode
+            return;
+          }
+          if (!evalCondition(f.condition)) return;
+          if (f.advanced) adv.push(f); else normal.push(f);
+        });
+
+        if (!normal.length && !adv.length) return;
+        anyShown = true;
+
+        if (search) {
+          var hd = document.createElement("div");
+          hd.className = "panel-title";
+          hd.style.marginTop = "8px";
+          hd.textContent = sec.icon + " " + sec.title + "（" + (normal.length + adv.length) + " 项匹配）";
+          container.appendChild(hd);
+        }
+
+        var grid = document.createElement("div");
+        grid.className = "fields-grid";
+        normal.forEach(function (f) { grid.appendChild(makeFieldCardClean(f)); });
+        container.appendChild(grid);
+
+        if (adv.length && !search) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "adv-toggle";
+          var open = !!state.advOpen[sec.id];
+          btn.textContent = (open ? "▾ 收起高级参数" : "▸ 展开高级参数") + "（" + adv.length + " 项）";
+          btn.addEventListener("click", function () {
+            state.advOpen[sec.id] = !state.advOpen[sec.id];
+            renderContent();
+          });
+          container.appendChild(btn);
+
+          if (open) {
+            var g2 = document.createElement("div");
+            g2.className = "fields-grid";
+            adv.forEach(function (f) {
+              if (evalCondition(f.condition)) g2.appendChild(makeFieldCardClean(f));
+            });
+            container.appendChild(g2);
+          }
+        }
+      });
+
+      if (!anyShown) {
+        var emp = document.createElement("div");
+        emp.className = "empty-tip";
+        emp.textContent = search ? "没有找到匹配的配置项，换个关键词试试。" : "当前分组没有可显示的项（可能被前置条件折叠隐藏）。";
+        container.appendChild(emp);
+      }
+    }
+
+    function renderContent() {
+      var el = $("content");
+      el.innerHTML = "";
+      if (!state.data) {
+        var l = document.createElement("div");
+        l.className = "loading-tip";
+        l.textContent = "加载配置数据中…";
+        el.appendChild(l);
+        return;
+      }
+      if (!state.search && state.activeSection === "overview") {
+        renderOverview(el);
+      } else {
+        renderFields(el);
+      }
+    }
+
+    function refreshDirtyOnly() {
+      renderHeader();
+      renderNav();
+      // update changed class on cards without destroying focused input
+      document.querySelectorAll(".field-card[data-key]").forEach(function (card) {
+        var k = card.getAttribute("data-key");
+        var f = fieldByKey(k);
+        var dirty = f && !f.sensitive && !eq(state.form[k], state.savedForm[k]);
+        card.classList.toggle("changed", !!dirty);
+      });
+    }
+
+    function refreshAfterChange() {
+      renderAll();
+    }
+
+    function renderAll() {
+      renderNav();
+      renderHeader();
+      renderContent();
+    }
+
+    function loadBootstrap() {
+      return apiGet("webui/bootstrap").then(function (d) {
+        if (!d || d.ok === false) throw new Error((d && d.error) || "获取配置失败");
+        state.data = d;
+        state.form = {};
+        var cfg = d.config || {};
+        Object.keys(cfg).forEach(function (k) {
+          state.form[k] = Array.isArray(cfg[k]) ? cfg[k].slice() : cfg[k];
+        });
+        state.savedForm = JSON.parse(JSON.stringify(state.form));
+        state.clearApiKey = false;
+        renderAll();
+      });
+    }
+
+    function loadStatus() {
+      return apiGet("webui/status").then(function (s) {
+        state.status = s;
+        if (!state.search && state.activeSection === "overview") renderContent();
+      }).catch(function (e) {
+        console.warn("status refresh failed:", e);
+      });
+    }
+
+    async function saveSettings(reloadAfter) {
+      if (!state.data || state.saving) return;
+      var dirty = dirtyKeys();
+      var payload = {};
+      dirty.forEach(function (k) { payload[k] = state.form[k]; });
+
+      // if master switch turned on in this batch (not in dirty because was off before and toggled? dirty covers it)
+      if (payload.admin_ops_master_enabled === true && !state.savedForm.admin_ops_master_enabled) {
+        // already confirmed on toggle if done interactively; still confirm once at save time if needed
+      }
+      if (reloadAfter) {
+        var ok = await showConfirm("保存并重载插件？", "保存后将通过官方接口热重载 better_qq_chat（约 1~3 秒），期间本插件短暂暂停处理消息后自动恢复，不影响其他插件。", "保存并重载", false);
+        if (!ok) return;
+      } else if (!dirty.length && !state.clearApiKey) {
+        toast("没有需要保存的更改", "info");
+        return;
+      }
+
+      state.saving = true;
+      renderHeader();
+      try {
+        var res = await apiPost("webui/settings", {
+          settings: payload,
+          clear_api_key: state.clearApiKey,
+          reload: !!reloadAfter,
+          confirm_danger: true
+        });
+        if (!res || res.ok === false) {
+          throw new Error((res && res.error) || "保存失败");
+        }
+        toast(res.message || "保存成功", "ok");
+        // reload bootstrap so secret state & baseline snapshot refresh
+        setTimeout(function () {
+          loadBootstrap().then(loadStatus).catch(function (e) { toast(String(e.message || e), "err"); });
+        }, reloadAfter ? 3500 : 250);
+      } catch (err) {
+        toast("保存失败：" + (err && err.message ? err.message : String(err)), "err");
+      } finally {
+        state.saving = false;
+        renderHeader();
+      }
+    }
+
+    function bindEvents() {
+      $("search-input").addEventListener("input", function () {
+        state.search = $("search-input").value || "";
+        renderHeader();
+        renderNav();
+        renderContent();
+      });
+      $("btn-status-refresh").addEventListener("click", function () {
+        loadStatus().then(function () { toast("状态已刷新", "info"); });
+      });
+      $("btn-discard").addEventListener("click", function () {
+        state.form = JSON.parse(JSON.stringify(state.savedForm));
+        state.clearApiKey = false;
+        renderAll();
+        toast("已放弃未保存的更改", "info");
+      });
+      $("btn-save").addEventListener("click", function () { saveSettings(false); });
+      $("btn-save-reload").addEventListener("click", function () { saveSettings(true); });
+    }
+
+    async function init() {
+      if (!bridge || typeof bridge.ready !== "function") {
+        $("content").innerHTML = '<div class="banner banner-danger">未检测到 AstrBot 页面桥接 SDK。请从 WebUI「插件管理」中点击本插件的「套件控制台」入口打开，不要直接访问 HTML 文件。</div>';
+        return;
+      }
+      bindEvents();
+      try {
+        var ctx = await Promise.race([
+          bridge.ready(),
+          new Promise(function (_, rej) { setTimeout(function () { rej(new Error("桥接初始化超时")); }, 12000); })
+        ]);
+        if (ctx && typeof ctx.isDark === "boolean") {
+          document.documentElement.setAttribute("data-theme", ctx.isDark ? "dark" : "light");
+        }
+        if (typeof bridge.onContext === "function") {
+          bridge.onContext(function (c) {
+            if (c && typeof c.isDark === "boolean") {
+              document.documentElement.setAttribute("data-theme", c.isDark ? "dark" : "light");
+            }
+          });
+        }
+        await loadBootstrap();
+        await loadStatus();
+      } catch (e) {
+        $("content").innerHTML = "";
+        var b = document.createElement("div");
+        b.className = "banner banner-danger";
+        b.textContent = "初始化失败：" + (e && e.message ? e.message : String(e));
+        $("content").appendChild(b);
+      }
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
